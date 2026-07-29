@@ -5,8 +5,9 @@ the hard mathematics is validated before any of it is load-bearing.
 
 ## Architecture
 
-A TypeScript monorepo (pnpm workspaces). The rules engine is a pure, dependency-
-free, deterministic library — which is what lets the *same* engine run in a
+A TypeScript monorepo with **no runtime dependencies and no bundler** — `tsc`
+emits native ES modules that Node and the browser both load directly. The rules
+engine is pure and deterministic, which is what lets the *same* engine run in a
 browser, in tests, in the AI simulation harness, and on the hub that drives the
 physical tiles. The per-tile firmware never needs the rules; it only senses
 neighbours and lights up.
@@ -15,14 +16,14 @@ neighbours and lights up.
 packages/
   geometry/   kite grid, exact coords, shapes, placements, transforms,
               overlap/adjacency, canonical hashing, SVG path output.  No deps.
-  tiling/     substitution engine, patch generation, metatile recognition
-              at order n, adjacency->coordinate reconstruction.
+  tiling/     placement enumeration, backtracking packer; later the
+              substitution engine and metatile recognition at order n.
   rules/      game state, move generation, the three legality tiers, capture,
               scoring, serialization, deterministic replay.
   ai/         heuristic + MCTS opponent; doubles as the balance simulator.
   protocol/   versioned tile<->hub message schema, TileTransport interface.
 apps/
-  web/        React + canvas renderer, hot-seat and vs-AI, replay viewer.
+  web/        SVG renderer, hot-seat play, ghost preview, threat display.
   hub/        drives physical tiles over serial/BLE using packages/rules.
 tools/        patch generation, laser-cut SVG export.
 firmware/     per-tile embedded code (Phase 9).
@@ -34,34 +35,55 @@ speed now to solve a problem the hub architecture already avoids.
 
 ---
 
-## Phase 0 — Verify and specify
+## Decisions taken
 
-Close the open items in [GEOMETRY.md §3](GEOMETRY.md#3-open-verification-tasks-phase-0)
-before writing engine code: exact substitution rules, substitution matrix,
-Hat vertex coordinates, Spectre orientation set.
+1. **Hat for the digital game**, Spectre deferred to Phase 6.
+2. **TypeScript**, no runtime dependencies, no bundler — native ES modules run
+   unchanged in Node and the browser.
+3. **Playable first**: Tier-1 legality and Objective 1 shipped ahead of the
+   substitution machinery.
+4. **Hardware deferred** — Phases 8 and 9 are parked, not cancelled. See
+   [HARDWARE.md](HARDWARE.md).
 
-**Deliverables:** a machine-readable `spec/hat.json` (vertices, kite decomposition,
-edge indexing, orientation set) and `spec/substitution.json` (H/T/P/F expansions);
-ADRs for the two decisions in "Decisions to confirm" below.
+## Phase 0 — Verify and specify — **done, by derivation**
 
-*Note: this environment's outbound network is restricted, so fetching the source
-papers and the `hatviz` reference may need to happen from a less restricted
-environment or via vendored copies.*
+Outbound network here is firewalled, so the papers could not be fetched. Rather
+than copy coordinates on faith, the Hat is **derived from first principles** and
+the derivation is a test:
 
-## Phase 1 — Geometry core
+1. Enumerate every free polykite of size 8 on the kite grid (counts by size:
+   1, 2, 4, 10, 27, 85, …).
+2. Keep those whose merged outline has the Hat's published edge signature — six
+   edges of length √3, six of length 1, one of length 2. Four candidates survive.
+3. Discard the achiral one, then apply the theorem that defines the Hat: it
+   tiles the plane, and no tiling uses a single handedness. Exactly one
+   candidate packs a 114-cell core using both hands and is **exhaustively proved
+   unable** to do so with one. That is the Hat.
 
-Kite-grid addressing `(q, r, k)`; exact ℤ[√3] vertex arithmetic; the 12
-orientations; placement → cell set; overlap; edge-adjacency index; canonical
-hashing; SVG path emission.
+Confirmations: 13-gon outline, chiral, exactly 12 distinct orientations, and a
+reflected-tile density that hovers around the predicted 1/φ⁴ = 14.6% on packed
+patches — from a packer that knows nothing about φ.
 
-**Tests:** property tests (transform composition, reflection involution,
-adjacency symmetry, cell-set size invariance under all 12 orientations);
-differential test of rendered vertices against reference output.
+Still open: exact substitution rules and the substitution matrix, needed for
+order-≥2 structure detection (Phase 2). Approach that avoids needing the papers
+— generate valid patches, then look for the cluster that consistently
+accompanies each reflected Hat; that cluster is the H metatile.
 
-**Deliverable:** you can enumerate every legal placement adjacent to a patch, and
-render a patch to SVG. First visible artefact.
+**Deliverables:** `tools/derive-hat.ts`, `tools/identify-hat.ts`,
+`tools/confirm-hat.ts`, and `packages/geometry/src/hat.ts` holding the frozen
+result.
 
-## Phase 2 — Tiling and recognition
+## Phase 1 — Geometry core — **done**
+
+Exact integer arithmetic in ℤ[√3]; kite-grid addressing; cells identified by
+their **vertex sum**, which makes cell identity linear so grid symmetries act on
+one point rather than four; adjacency; the 12 orientations; polyform
+enumeration; outline extraction with collinear merging; canonical forms.
+
+Twelve tests, including a full re-derivation of the Hat, adjacency symmetry, and
+transform invariants.
+
+## Phase 2 — Tiling and recognition — **next**
 
 Substitution engine generating valid patches to arbitrary level. Empirical study
 of generated patches to answer the neighbour-count question. Then the hard part:
@@ -73,23 +95,27 @@ completed structures at each order.
 supertiles, by order and owner". This *is* win condition 2, and it is the highest-
 risk component in the project — schedule it early and deliberately.
 
-## Phase 3 — Rules engine
+## Phase 3 — Rules engine — **done (Tier 1, Objective 1)**
 
-Game state, inventories, move generation, the three legality tiers (including the
-bounded exact-cover check for unfillable voids), capture detection and removal,
-scoring, repetition rule, full serialization and deterministic replay.
+`packages/rules` holds a pure, deterministic engine: state, inventories, move
+generation, Tier-1 legality, capture with removal, scoring, pass and
+termination. `packages/tiling` holds placement enumeration and a
+most-constrained-first backtracking packer, which does double duty as the
+Hat-identification test and as the future Tier-2 void checker.
 
-**Deliverable:** a headless game playable through an API, with recorded games
-that replay bit-identically.
+Nine tests, including capture verified against a real packing, and 200 turns of
+randomised self-play asserting board/tile/inventory consistency every move.
 
-## Phase 4 — Playable web app
+## Phase 4 — Playable web app — **done**
 
-Canvas/SVG renderer, snap-to-legal-placement placement UI with ghost preview,
-inventory tray showing handedness scarcity, highlight of completed structures and
-capture threats, undo, hot-seat two-player, replay viewer.
+`apps/web`: SVG board, hover ghost preview, rotate and flip, undo, pass,
+selectable board size, live inventory with the scarce left-handed count called
+out, and encirclement threat highlighting. No framework, no bundler, no
+dependencies. Verified end-to-end in a real browser: 222 kites rendered, 324
+legal opening moves, tiles placed by clicking, inventories decrementing, zero
+console errors.
 
-**Deliverable:** the first version anyone can actually play. Everything before
-this is scaffolding; get here quickly.
+    npm install && npm run serve   # http://localhost:5173/apps/web/index.html
 
 ## Phase 5 — AI and balance
 
@@ -147,14 +173,3 @@ nine (one metatile set), then a full inventory.
 | Spectre exact arithmetic is harder than the Hat's | Separate module, deliberately deferred to Phase 6 |
 | 14 edge connectors per tile is mechanically demanding | Phase 8 passive MVP de-risks the game before any of that is attempted |
 | Capture-and-refill loops forever | Repetition rule, validated by self-play |
-
-## Decisions to confirm
-
-1. **Primary shape.** Recommendation: **Hat for the digital game** — the
-   mandatory-reflection theorem *is* the handedness economy, and the H metatile
-   gate is the best mechanic here. **Spectre for the physical build** — equal
-   edge lengths mean one universal connector. Both behind a shared interface.
-2. **Stack.** Recommendation: TypeScript monorepo, so browser, tests, simulator,
-   and hub all run the identical engine.
-3. **Physical sensing.** Recommendation: vision-based passive MVP (Phase 8) before
-   active tiles (Phase 9).

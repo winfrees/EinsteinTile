@@ -1,0 +1,17 @@
+{
+  "name": "einsteintile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A two-player abstract strategy game on the Hat aperiodic monotile",
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test build/packages/*/test/*.test.js",
+    "derive": "npm run build && node build/tools/derive-hat.js",
+    "serve": "npm run build && node tools/serve.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "typescript": "^5.6.0"
+  }
+}
