@@ -1,0 +1,8 @@
+node_modules/
+build/
+*.log
+
+# desktop build outputs (all generated)
+apps/desktop/app/
+apps/desktop/dist/
+apps/desktop/build/

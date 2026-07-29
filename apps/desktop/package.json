@@ -1,0 +1,61 @@
+{
+  "name": "einsteintile-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Desktop build of EinsteinTile",
+  "main": "main.js",
+  "author": "EinsteinTile",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/winfrees/EinsteinTile.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.winfrees.einsteintile",
+    "productName": "EinsteinTile",
+    "copyright": "EinsteinTile contributors",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "EinsteinTile-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "EinsteinTile-${version}-portable.${ext}"
+    }
+  }
+}

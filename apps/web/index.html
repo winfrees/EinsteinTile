@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EinsteinTile</title>
+    <!-- Suppresses the browser's automatic /favicon.ico request; the packaged
+         app takes its icon from the executable, not the page. -->
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <section class="board-pane">
+        <svg id="board" xmlns="http://www.w3.org/2000/svg">
+          <g id="grid"></g>
+          <g id="tiles"></g>
+          <g id="ghost"></g>
+        </svg>
+        <p id="message" class="message"></p>
+      </section>
+
+      <aside class="panel">
+        <h1>EinsteinTile</h1>
+        <p class="sub">Hot-seat, on the Hat aperiodic monotile.</p>
+
+        <div class="turn-box">
+          <div id="turn" class="turn">—</div>
+          <div id="result" class="result"></div>
+          <div id="orientation" class="orientation">—</div>
+        </div>
+
+        <div class="controls">
+          <button id="rotate" type="button">Rotate <kbd>R</kbd></button>
+          <button id="flip" type="button">Flip hand <kbd>F</kbd></button>
+          <button id="undo" type="button">Undo <kbd>U</kbd></button>
+          <button id="pass" type="button">Pass</button>
+          <button id="new" type="button">New game</button>
+          <label class="radius">
+            Board
+            <select id="radius">
+              <option value="2">small</option>
+              <option value="3" selected>medium</option>
+              <option value="4">large</option>
+            </select>
+          </label>
+        </div>
+
+        <table class="scores">
+          <thead>
+            <tr><th></th><th>Amber</th><th>Teal</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Score</th><td id="score-0">0</td><td id="score-1">0</td></tr>
+            <tr><th>Captures</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
+            <tr><th>Right-handed</th><td id="right-0">—</td><td id="right-1">—</td></tr>
+            <tr class="scarce">
+              <th>Left-handed</th><td id="left-0">—</td><td id="left-1">—</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="note">
+          Left-handed tiles are scarce by theorem: every Hat tiling needs
+          reflected tiles at a density of 1 in φ⁴ ≈ 6.85, and they are the only
+          way into the H metatile. Spend them carefully.
+        </p>
+
+        <h2>Under threat</h2>
+        <ul id="threats" class="threats"></ul>
+
+        <p class="legal">Legal placements available: <span id="legal">—</span></p>
+
+        <details>
+          <summary>How to play</summary>
+          <p>
+            Place a tile each turn. It must sit on free kites and, after the
+            opening move, share an edge with the existing patch.
+          </p>
+          <p>
+            <strong>Objective:</strong> surround an opponent's tile completely —
+            every edge of it touching tiles you own — to capture it. A captured
+            tile is removed, leaving a Hat-shaped hole either player can refill.
+          </p>
+          <p>
+            Hover a kite to preview; <kbd>R</kbd> rotates, <kbd>F</kbd> switches
+            between right- and left-handed tiles.
+          </p>
+        </details>
+      </aside>
+    </main>
+
+    <script type="module" src="/build/apps/web/src/main.js"></script>
+  </body>
+</html>
