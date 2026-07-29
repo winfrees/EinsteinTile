@@ -120,12 +120,24 @@ console errors.
 ## Distribution — Windows executable — **done**
 
 `.github/workflows/windows-build.yml` runs on `windows-latest`: install, run the
-test suite, generate the icon, stage the payload, then `electron-builder` for an
-NSIS installer and a portable `.exe`. Both are uploaded as workflow artifacts,
-and attached to a GitHub Release on a `v*` tag.
+test suite, stamp the version, generate the icon, stage the payload, then
+`electron-builder` for an NSIS installer and a portable `.exe`.
 
-Three decisions worth recording:
+Releases are **version-driven**. Dispatch the workflow with a version such as
+`1.2.0` and it stamps the manifests, builds, creates tag `v1.2.0` at that
+commit, and publishes a release with both executables attached. Blank version
+means build only. Pushing a `v*` tag releases that tag instead.
 
+Five decisions worth recording:
+
+- **The version is resolved in its own job, before the build.** electron-builder
+  takes `${version}` for artifact filenames from `apps/desktop/package.json`, so
+  the version has to be stamped before packaging or the installer ships named
+  after the wrong release. `tools/set-version.js` writes it to both
+  `package.json` files *and* both lockfiles — leaving a lockfile stale would make
+  the subsequent `npm ci` rewrite it.
+- **An existing tag aborts the run.** Quietly replacing a published release is
+  worse than failing loudly.
 - **Electron lives in `apps/desktop`, outside the root install.** The core
   packages have no runtime dependencies; anyone who only wants to run the tests
   should not be made to download a browser engine to do it.

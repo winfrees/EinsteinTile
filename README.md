@@ -45,9 +45,30 @@ switch handedness, click to place.
 ## Windows executable
 
 `.github/workflows/windows-build.yml` builds a Windows installer and a portable
-`.exe` on every push and pull request, and attaches them to a GitHub Release when
-a `v*` tag is pushed. Artifacts appear under the workflow run as
-`einsteintile-windows`.
+`.exe` on every push and pull request. Artifacts appear under the workflow run.
+
+### Cutting a release
+
+Run the **Windows build** workflow from the Actions tab and enter a version:
+
+| Input | Effect |
+| --- | --- |
+| `version` | e.g. `1.2.0`, `1.2.0-rc.1`, or `v1.2.0`. Leave blank to build without releasing. |
+| `prerelease` | Marks the GitHub Release as a pre-release. |
+| `draft` | Creates the release as a draft. |
+
+The version is stamped into every manifest *before* packaging, so the installer
+filenames match the release; the workflow then creates tag `v<version>` at the
+built commit and publishes a release carrying both executables:
+
+```
+EinsteinTile-Setup-1.2.0.exe        installer
+EinsteinTile-1.2.0-portable.exe     no install needed
+```
+
+It refuses to run if the tag already exists, rather than silently replacing an
+existing release. Pushing a `v*` tag directly also releases, using that tag as
+the version.
 
 The desktop shell is Electron, kept in `apps/desktop` **outside** the root
 install so that `npm install` at the root stays small — the core packages have

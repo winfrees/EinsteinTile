@@ -1,7 +1,11 @@
 name: Windows build
 
-# Produces a Windows installer and a portable .exe. On a v* tag the artifacts
-# are also attached to a GitHub Release.
+# Builds the Windows installer and portable .exe on every push and pull
+# request, and cuts a GitHub Release when given a version.
+#
+# To release, run this workflow from the Actions tab and enter a version such
+# as 1.2.0 — it stamps the manifests, builds, then creates tag v1.2.0 and a
+# release carrying both artifacts. Pushing a v* tag releases that tag instead.
 
 on:
   push:
@@ -9,13 +13,80 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, e.g. 1.2.0 (blank = build only, no release)"
+        required: false
+        type: string
+      prerelease:
+        description: "Mark the release as a pre-release"
+        type: boolean
+        default: false
+      draft:
+        description: "Create the release as a draft"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  # Resolving the version up front means the Windows job stamps it before
+  # electron-builder reads it, so artifact filenames match the release.
+  version:
+    name: Resolve version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      tag: ${{ steps.resolve.outputs.tag }}
+      release: ${{ steps.resolve.outputs.release }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Resolve
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            # Releasing an existing tag: the tag is the source of truth.
+            raw="${GITHUB_REF_NAME}"
+            release=true
+          elif [ -n "${INPUT_VERSION}" ]; then
+            raw="${INPUT_VERSION}"
+            release=true
+          else
+            # Ordinary CI: build and test, but publish nothing.
+            raw=""
+            release=false
+          fi
+
+          version="$(node tools/set-version.js "${raw}")"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          echo "Resolved version ${version} (release=${release})" >> "$GITHUB_STEP_SUMMARY"
+
+      # Refuse to quietly overwrite an existing release. A tag push is exempt,
+      # since there the tag necessarily already exists.
+      - name: Check the tag is free
+        if: steps.resolve.outputs.release == 'true' && github.ref_type != 'tag'
+        run: |
+          set -euo pipefail
+          tag="${{ steps.resolve.outputs.tag }}"
+          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::error::Tag ${tag} already exists. Choose a new version, or delete the tag first."
+            exit 1
+          fi
+          echo "Tag ${tag} is available."
+
   windows:
     name: Build Windows executable
+    needs: version
     runs-on: windows-latest
 
     steps:
@@ -35,6 +106,11 @@ jobs:
       - name: Test
         run: npm test
 
+      # Stamped before packaging so electron-builder names the artifacts after
+      # the version being released.
+      - name: Stamp version
+        run: node tools/set-version.js ${{ needs.version.outputs.version }}
+
       # The icon is rendered from the derived Hat geometry rather than checked
       # in, so it can never drift from the shape the engine actually uses.
       - name: Generate icon
@@ -49,14 +125,12 @@ jobs:
 
       - name: Package
         working-directory: apps/desktop
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: npx electron-builder --win --publish never
 
       - name: Upload installer and portable build
         uses: actions/upload-artifact@v4
         with:
-          name: einsteintile-windows
+          name: einsteintile-windows-${{ needs.version.outputs.version }}
           if-no-files-found: error
           retention-days: 30
           path: |
@@ -65,9 +139,9 @@ jobs:
             apps/desktop/dist/latest.yml
 
   release:
-    name: Attach to release
-    needs: windows
-    if: startsWith(github.ref, 'refs/tags/v')
+    name: Publish release
+    needs: [version, windows]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -76,11 +150,28 @@ jobs:
       - name: Download build
         uses: actions/download-artifact@v4
         with:
-          name: einsteintile-windows
+          name: einsteintile-windows-${{ needs.version.outputs.version }}
           path: dist
 
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*
+          # Creates the tag at this commit when it does not already exist.
+          tag_name: ${{ needs.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: EinsteinTile ${{ needs.version.outputs.version }}
+          draft: ${{ inputs.draft || false }}
+          prerelease: ${{ inputs.prerelease || false }}
           generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: dist/*
+          body: |
+            EinsteinTile ${{ needs.version.outputs.version }} — a two-player
+            abstract strategy game on the Hat aperiodic monotile.
+
+            **Windows downloads**
+
+            - `EinsteinTile-Setup-${{ needs.version.outputs.version }}.exe` — installer
+            - `EinsteinTile-${{ needs.version.outputs.version }}-portable.exe` — no install needed
+
+            The builds are unsigned, so SmartScreen will warn on first run.
