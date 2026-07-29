@@ -8,7 +8,10 @@
     "build": "tsc",
     "test": "npm run build && node --test build/packages/*/test/*.test.js",
     "derive": "npm run build && node build/tools/derive-hat.js",
-    "serve": "npm run build && node tools/serve.js"
+    "serve": "npm run build && node tools/serve.js",
+    "icon": "npm run build && node tools/make-icon.js",
+    "stage:desktop": "npm run build && node tools/stage-desktop.js",
+    "dist:win": "npm run icon && node tools/stage-desktop.js && npm --prefix apps/desktop install --no-audit --no-fund && npm --prefix apps/desktop run dist:win"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

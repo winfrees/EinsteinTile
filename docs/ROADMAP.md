@@ -117,6 +117,31 @@ console errors.
 
     npm install && npm run serve   # http://localhost:5173/apps/web/index.html
 
+## Distribution — Windows executable — **done**
+
+`.github/workflows/windows-build.yml` runs on `windows-latest`: install, run the
+test suite, generate the icon, stage the payload, then `electron-builder` for an
+NSIS installer and a portable `.exe`. Both are uploaded as workflow artifacts,
+and attached to a GitHub Release on a `v*` tag.
+
+Three decisions worth recording:
+
+- **Electron lives in `apps/desktop`, outside the root install.** The core
+  packages have no runtime dependencies; anyone who only wants to run the tests
+  should not be made to download a browser engine to do it.
+- **The desktop app serves itself over loopback.** The game is built from native
+  ES modules and Chromium refuses to load module scripts from `file://`, so the
+  Electron main process starts the same `tools/server.js` the dev server uses, on
+  an OS-assigned port. One server implementation, not two.
+- **The icon is generated, not committed.** `tools/make-icon.js` rasterises the
+  *derived* Hat outline and writes PNG and ICO by hand — no image library is
+  needed, and the icon cannot drift from the shape the engine uses.
+
+Verified locally: the Electron app launches, serves, renders and accepts moves,
+and the same is true of the **packaged** binary running from its asar. Only the
+Windows-specific targets (NSIS, portable, `.ico` embedding) are unverified
+outside CI, which is inherent to cross-building.
+
 ## Phase 5 — AI and balance
 
 Heuristic opponent, then MCTS over the exact hashable state. Self-play harness

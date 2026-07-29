@@ -42,6 +42,30 @@ npm run serve        # http://localhost:5173/apps/web/index.html
 Hover a kite to preview a placement, <kbd>R</kbd> to rotate, <kbd>F</kbd> to
 switch handedness, click to place.
 
+## Windows executable
+
+`.github/workflows/windows-build.yml` builds a Windows installer and a portable
+`.exe` on every push and pull request, and attaches them to a GitHub Release when
+a `v*` tag is pushed. Artifacts appear under the workflow run as
+`einsteintile-windows`.
+
+The desktop shell is Electron, kept in `apps/desktop` **outside** the root
+install so that `npm install` at the root stays small — the core packages have
+no runtime dependencies and that should remain true for anyone who only wants to
+run the tests.
+
+To build locally (produces Windows targets only on Windows, or on Linux/macOS
+with Wine):
+
+```sh
+npm run dist:win
+```
+
+The app icon is not checked in. It is rendered at build time from the *derived*
+Hat outline by `tools/make-icon.js`, which rasterises the polygon and writes PNG
+and ICO by hand — so the icon can never drift from the shape the engine
+actually uses.
+
 Two tools reproduce the geometry from scratch:
 
 ```sh
@@ -69,6 +93,7 @@ uses a single handedness. Exactly one candidate survives, and
 | 3 — Rules engine | done for Tier-1 legality and Objective 1 |
 | 4 — Playable web app | done — hot-seat, verified in-browser |
 | 5-9 — AI, Spectre, hardware | not started |
+| Windows packaging | done — CI workflow, Electron shell, generated icon |
 
 What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring
 (Objective 2), any AI opponent, and the Spectre. See
@@ -81,5 +106,6 @@ packages/geometry   exact kite-grid arithmetic, polyforms, the Hat
 packages/tiling     placement enumeration, backtracking packer
 packages/rules      game state, legality, capture, scoring
 apps/web            hot-seat UI (SVG, no framework, no bundler)
-tools/              derivation scripts and a static server
+apps/desktop        Electron shell for the Windows build (separate install)
+tools/              derivation scripts, icon generator, static server
 ```

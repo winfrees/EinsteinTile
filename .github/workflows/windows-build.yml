@@ -1,0 +1,86 @@
+name: Windows build
+
+# Produces a Windows installer and a portable .exe. On a v* tag the artifacts
+# are also attached to a GitHub Release.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build Windows executable
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # The engine is the product; if it is broken there is no point shipping.
+      - name: Test
+        run: npm test
+
+      # The icon is rendered from the derived Hat geometry rather than checked
+      # in, so it can never drift from the shape the engine actually uses.
+      - name: Generate icon
+        run: node tools/make-icon.js
+
+      - name: Stage desktop payload
+        run: node tools/stage-desktop.js
+
+      - name: Install desktop toolchain
+        working-directory: apps/desktop
+        run: npm ci --no-audit --no-fund
+
+      - name: Package
+        working-directory: apps/desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish never
+
+      - name: Upload installer and portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: einsteintile-windows
+          if-no-files-found: error
+          retention-days: 30
+          path: |
+            apps/desktop/dist/*.exe
+            apps/desktop/dist/*.blockmap
+            apps/desktop/dist/latest.yml
+
+  release:
+    name: Attach to release
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@v4
+        with:
+          name: einsteintile-windows
+          path: dist
+
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
