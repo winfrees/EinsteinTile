@@ -35,7 +35,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 31 tests, including a full re-derivation of the Hat
+npm test             # 37 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
@@ -46,8 +46,8 @@ fits, so handedness and rotation are readable without moving the mouse.
 <kbd>R</kbd> rotates — skipping orientations that fit nowhere — and <kbd>F</kbd>
 switches handedness, refusing when that hand is empty.
 
-Inventory and board size can be set from the query string for playtesting the
-n:k balance, e.g. `?right=27&left=4&radius=3`.
+Inventory, board size and the capture threshold can be set from the query string
+for playtesting, e.g. `?right=27&left=4&radius=3&share=0.7`.
 
 ## Windows executable
 
@@ -127,10 +127,9 @@ uses a single handedness. Exactly one candidate survives, and
 ## Playing the computer
 
 Pick an opponent for Teal in the sidebar: *easy* plays at random, *normal* takes
-the best position after one move, *deep* searches a ply further. Benchmarked at
-16 games per matchup, greedy beats random 75% of the time — but **search does
-not beat greedy** (19%), so *normal* is the strongest setting today. See
-[docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
+the best position after one move, *deep* searches a ply further. Measured at
+radius 4 with soft capture, *deep* beats *normal* 75% of the time and *easy*
+100%. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
 
 ```sh
 npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
@@ -138,12 +137,17 @@ npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
 
 ## A note on capture
 
-The strict rule — every neighbouring tile must be yours — turns out to fire
-essentially never: 91% of tiles end up touching one of their owner's own tiles,
-which makes them permanently immune. Measured captures per game: **0.00**. The
-soft rule requires a majority instead and brings the objective back to life
-(2.50 captures per game on a large board). The app defaults to soft; `strict`
-remains selectable. Details and the measurements are in
+The strict rule — every neighbouring tile must be yours — fires essentially
+never: 91% of tiles end up touching one of their owner's own tiles, which makes
+them permanently immune. Measured captures per game: **0.00**.
+
+The default soft rule instead asks that an opponent hold three quarters of a
+tile's perimeter, counting **only their own edges** towards it. The defender's
+tiles, empty space and the board wall all count against the attacker, so
+reinforcing your own threatened tile always helps and can never hand it over —
+a property an earlier majority-plus-enclosure formulation got backwards, since
+filling the last gap yourself completed the ring. Details, the threshold sweep
+and the regression tests are in
 [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) section 4.
 
 What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring

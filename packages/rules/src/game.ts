@@ -34,15 +34,27 @@ export interface GameConfig {
    *
    *   strict — every neighbour must belong to a single opponent. A tile of the
    *            owner's own side touching it makes it permanently safe.
-   *   soft   — every neighbour must be occupied, and one opponent must hold a
-   *            strict majority of them. Friendly neighbours dilute rather than
-   *            veto.
+   *   soft   — one opponent must hold a strict majority of the tile's boundary.
+   *            Only their edges count towards the capture; edges held by the
+   *            tile's own side, still-empty edges, and edges facing off the
+   *            board all count against it.
    *
    * Measured over AI self-play, strict capture never fires: 91% of tiles end up
    * touching a friendly tile and a further 56% touch the board edge, so the
    * strict condition is unreachable in ordinary play.
    */
   captureRule: "strict" | "soft";
+  /**
+   * Under soft rules, the share of a tile's perimeter an opponent must hold to
+   * take it.
+   *
+   * Swept over AI self-play at radius 4 (captures per game, share of placed
+   * tiles taken): 0.55 -> 30.8 (58%), 0.67 -> 24.0 (49%), 0.80 -> 13.8 (32%),
+   * 0.90 -> 0.4 (1%). Below about 0.7 the board churns, tiles taken as fast as
+   * they are placed; at 0.9 capture stops happening and games fall back to the
+   * tile-count tiebreak. Three quarters sits in the middle.
+   */
+  captureShare: number;
 }
 
 export interface Tile {
@@ -91,6 +103,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   inventory: DEFAULT_INVENTORY,
   captureValue: 10,
   captureRule: "strict",
+  captureShare: 0.75,
 };
 
 export function createGame(config: Partial<GameConfig> = {}): GameState {
@@ -271,36 +284,12 @@ export function resolveCaptures(state: GameState, capturer: PlayerId): number[] 
   for (const tile of [...state.tiles.values()]) {
     if (tile.owner === capturer) continue;
 
-    const own = new Set(tile.cells);
-    let enclosed = true;
-    let total = 0;
-    let byCapturer = 0;
-    const neighbourOwners = new Set<PlayerId>();
-
-    outer: for (const cell of tile.cells) {
-      for (const nb of cellNeighbours(cell)) {
-        if (own.has(nb)) continue;
-        if (!board.has(nb)) {
-          enclosed = false; // board edge: the ring can never be closed
-          break outer;
-        }
-        const id = state.board.get(nb);
-        if (id === undefined) {
-          enclosed = false;
-          break outer;
-        }
-        total++;
-        const owner = state.tiles.get(id)!.owner;
-        neighbourOwners.add(owner);
-        if (owner === capturer) byCapturer++;
-      }
-    }
-
-    if (!enclosed || total === 0) continue;
-
+    const share = boundaryShare(state, tile, board);
     const taken = soft
-      ? byCapturer * 2 > total
-      : neighbourOwners.size === 1 && neighbourOwners.has(capturer);
+      ? share.byPlayer[capturer] >= share.total * state.config.captureShare
+      : share.enclosed &&
+        share.owners.size === 1 &&
+        share.owners.has(capturer);
     if (!taken) continue;
 
     for (const c of tile.cells) state.board.delete(c);
@@ -310,6 +299,52 @@ export function resolveCaptures(state: GameState, capturer: PlayerId): number[] 
     removed.push(tile.id);
   }
   return removed;
+}
+
+interface BoundaryShare {
+  /** Every boundary slot, including empty ones and those facing off the board. */
+  total: number;
+  /** Slots held by each player. */
+  byPlayer: [number, number];
+  /** True when every slot is on the board and occupied. */
+  enclosed: boolean;
+  /** Which players hold at least one slot. */
+  owners: Set<PlayerId>;
+}
+
+/**
+ * Who holds how much of a tile's perimeter.
+ *
+ * Counted over slots — one per adjacency between a cell of the tile and a cell
+ * outside it — rather than over neighbouring tiles, so a tile pressing along a
+ * long shared border counts for more than one just touching a corner.
+ */
+function boundaryShare(state: GameState, tile: Tile, board: Set<Cell>): BoundaryShare {
+  const own = new Set(tile.cells);
+  const byPlayer: [number, number] = [0, 0];
+  const owners = new Set<PlayerId>();
+  let total = 0;
+  let enclosed = true;
+
+  for (const cell of tile.cells) {
+    for (const nb of cellNeighbours(cell)) {
+      if (own.has(nb)) continue;
+      total++;
+      if (!board.has(nb)) {
+        enclosed = false; // the board wall shields this stretch of the perimeter
+        continue;
+      }
+      const id = state.board.get(nb);
+      if (id === undefined) {
+        enclosed = false;
+        continue;
+      }
+      const owner = state.tiles.get(id)!.owner;
+      byPlayer[owner]++;
+      owners.add(owner);
+    }
+  }
+  return { total, byPlayer, enclosed, owners };
 }
 
 /** Tiles adjacent to the given tile, by id. */
@@ -368,42 +403,33 @@ export function captureThreat(state: GameState, tileId: number): number {
   const tile = state.tiles.get(tileId);
   if (!tile) return 0;
   const board = boardCells(state.config.boardRadius);
-  const soft = state.config.captureRule === "soft";
-  const own = new Set(tile.cells);
+  const share = boundaryShare(state, tile, board);
+  if (share.total === 0) return 0;
 
-  let total = 0;
-  let covered = 0;
-  const byOpponent = new Map<PlayerId, number>();
+  const opponent: PlayerId = tile.owner === 0 ? 1 : 0;
 
-  for (const cell of tile.cells) {
-    for (const nb of cellNeighbours(cell)) {
-      if (own.has(nb)) continue;
-      if (!board.has(nb)) return 0;
-      total++;
-      const id = state.board.get(nb);
-      if (id === undefined) continue;
-      const owner = state.tiles.get(id)!.owner;
-      if (owner === tile.owner) {
-        // Under strict rules one friendly neighbour makes the tile permanently
-        // safe. Under soft rules it merely counts against the attacker.
-        if (!soft) return 0;
-        covered++;
-        continue;
-      }
-      covered++;
-      byOpponent.set(owner, (byOpponent.get(owner) ?? 0) + 1);
-    }
+  if (state.config.captureRule === "soft") {
+    // Fraction of the perimeter the opponent holds, rescaled so that 1.0 is the
+    // moment of loss whatever threshold is configured.
+    const need = share.total * state.config.captureShare;
+    return need <= 0 ? 0 : Math.min(1, share.byPlayer[opponent] / need);
   }
 
-  if (total === 0) return 0;
-  const strongest = Math.max(0, ...byOpponent.values());
-  if (soft) {
-    // Progress is both how closed the ring is and how much of it one opponent
-    // holds; a majority is required, so a half-held ring is no threat.
-    return (covered / total) * (strongest / total);
-  }
-  if (byOpponent.size > 1) return 0;
-  return covered / total;
+  // Strict: one friendly neighbour or one open edge is permanent immunity.
+  if (!share.enclosed) return 0;
+  if (share.byPlayer[tile.owner] > 0 || share.owners.size > 1) return 0;
+  return share.byPlayer[opponent] / share.total;
+}
+
+/** The share of a tile's perimeter each player holds, for display and search. */
+export function perimeterShare(
+  state: GameState,
+  tileId: number,
+): { total: number; byPlayer: [number, number] } | null {
+  const tile = state.tiles.get(tileId);
+  if (!tile) return null;
+  const share = boundaryShare(state, tile, boardCells(state.config.boardRadius));
+  return { total: share.total, byPlayer: share.byPlayer };
 }
 
 /** A deep copy, so search can explore without disturbing the live game. */

@@ -17,6 +17,7 @@ import {
   boardCells,
   cloneGame,
   createGame,
+  DEFAULT_CONFIG,
   DEFAULT_INVENTORY,
   encirclement,
   type GameState,
@@ -40,9 +41,11 @@ let boardRadius = 4;
 
 /** Teal is the seat the computer plays; null means two humans. */
 const AI_SEAT: PlayerId = 1;
-let aiLevel: Level | null = "greedy";
+let aiLevel: Level | null = "search";
 let aiThinking = false;
 let captureRule: "strict" | "soft" = "soft";
+/** Overridable from the query string; see configFromUrl. */
+let captureShare = DEFAULT_CONFIG.captureShare;
 
 const svg = document.getElementById("board") as unknown as SVGSVGElement;
 const gridLayer = document.getElementById("grid") as unknown as SVGGElement;
@@ -116,6 +119,9 @@ function configFromUrl(): { right: number; left: number } | null {
   const radius = Number(params.get("radius"));
   if (Number.isInteger(radius) && radius >= 1 && radius <= 6) boardRadius = radius;
 
+  const share = Number(params.get("share"));
+  if (share > 0 && share <= 1) captureShare = share;
+
   const right = Number(params.get("right"));
   const left = Number(params.get("left"));
   if (!params.has("right") && !params.has("left")) return null;
@@ -128,7 +134,9 @@ function configFromUrl(): { right: number; left: number } | null {
 function newGame(): void {
   const inventory = configFromUrl();
   state = createGame(
-    inventory ? { boardRadius, inventory, captureRule } : { boardRadius, captureRule },
+    inventory
+      ? { boardRadius, inventory, captureRule, captureShare }
+      : { boardRadius, captureRule, captureShare },
   );
   aiThinking = false;
   history = [];
@@ -560,7 +568,7 @@ function renderStatus(): void {
       li.innerHTML =
         `<span class="swatch p${t.owner}"></span>` +
         `${PLAYER_NAMES[t.owner]} tile #${t.id}` +
-        `${t.reflected ? " (left)" : ""} — ${Math.round(e * 100)}% enclosed`;
+        `${t.reflected ? " (left)" : ""} — ${Math.round(e * 100)}% to capture`;
       list.appendChild(li);
     }
   }
@@ -574,7 +582,7 @@ function showTileInfo(id: number, threat: number): void {
   flashMessage(
     `Tile #${id}: ${PLAYER_NAMES[tile.owner]}, ` +
       `${tile.reflected ? "left" : "right"}-handed, ` +
-      `${Math.round(threat * 100)}% enclosed.`,
+      `${Math.round(threat * 100)}% of the way to capture.`,
   );
 }
 

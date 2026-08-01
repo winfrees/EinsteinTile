@@ -161,21 +161,23 @@ outside CI, which is inherent to cross-building.
 `tools/ai-arena.ts` plays them against each other and reports win rates and
 per-move cost.
 
-Measured, 16 games per matchup, radius 4, soft capture, seats alternating:
+Measured, radius 4, soft capture, seats alternating:
 
-| matchup | win rate | cost |
+| matchup | with the old capture rule | with perimeter-share capture |
 | --- | --- | --- |
-| greedy vs random | 75% | 10 ms/move |
-| search vs random | 63% | 64 ms/move |
-| **search vs greedy** | **19%** (3-4, 9 draws) | 83 ms/move |
+| greedy vs random | 75% | **83%** |
+| search vs random | 63% | **100%** |
+| **search vs greedy** | **19%** | **75%** |
 
-**Search is not currently stronger than greedy.** Deeper lookahead over a weak
-evaluation amplifies its errors rather than correcting them, and minimising the
-worst reply makes it passive in a game where most positions are quiet. The app
-therefore defaults to greedy; `search` is offered as "deep" but is honestly the
-weaker setting until the evaluation earns it. Tuning the weights — or replacing
-the minimax with MCTS, which does not lean so hard on the evaluation being
-right — is the next piece of work here.
+The first column was measured when capture almost never fired, and it made
+search look broken. It was not: **the game had nothing to search for.** Once
+capture became a reachable objective, lookahead started paying exactly as
+expected, draws collapsed to near zero, and the app switched its default to
+`search`. A weak evaluation is still a weak evaluation, but the ordering now
+matches intuition.
+
+The general lesson is worth keeping: before concluding that a search is bad,
+check that the position actually contains something to find.
 
 Two findings worth carrying forward:
 

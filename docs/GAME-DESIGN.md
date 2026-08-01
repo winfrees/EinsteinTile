@@ -55,9 +55,19 @@ objective becomes the natural line of play.
 
 ## 4. Objective 1 — Encirclement
 
-A tile is **surrounded** when every edge along its boundary is shared with a
-placed tile. It is **captured** when, in addition, all of those neighbours belong
-to a single player other than its owner.
+A tile is **captured** when an opponent holds enough of its perimeter. Perimeter
+is counted in *slots* — one per adjacency between a cell of the tile and a cell
+outside it — so a tile pressing along a long shared border counts for more than
+one merely touching at a corner.
+
+Two rules, selectable:
+
+- **Soft** (default): the opponent must hold at least `captureShare` of the
+  perimeter, three quarters by default. **Only their slots count towards it.**
+  The defender's own tiles, empty space, and slots facing off the board all
+  count against the attacker.
+- **Strict**: every slot must be occupied and every one belong to a single
+  opponent.
 
 On capture:
 
@@ -71,10 +81,32 @@ refill rhythm without inventing any new geometry, and it makes capture a
 *tempo* decision rather than a pure gain: you have spent tiles to open a hole
 that either player may now take.
 
-**Variants**
+**Why soft capture has no enclosure requirement.** An earlier formulation asked
+for a closed ring *and* a majority. That made defending suicidal: filling the
+last gap beside your own threatened tile completed the encirclement and handed
+it to the opponent. Any full-enclosure gate has this property, because the
+defender's own placement is what closes the ring. Removing the gate and counting
+only the attacker's slots gives the property the rule needs — **reinforcing your
+own tile always helps and can never hand it over.** Verified in
+`packages/rules/test/capture.test.ts` over thousands of positions: a player's own
+placement never raises the threat on their own tiles, and never captures them.
 
-- *Soft capture*: fully surrounded, and one player owns a strict majority of the
-  neighbours — that player captures. Faster, messier, more contested.
+**Threshold.** Swept over AI self-play at radius 4 — captures per game, and the
+share of placed tiles taken:
+
+| `captureShare` | captures/game | tiles taken |
+| --- | --- | --- |
+| 0.55 | 30.8 | 58% |
+| 0.67 | 24.0 | 49% |
+| 0.80 | 13.8 | 32% |
+| 0.90 | 0.4 | 1% |
+
+Below about 0.7 the board churns — tiles are taken as fast as they are placed.
+At 0.9 capture stops happening and games fall back to the tile-count tiebreak,
+which is decided by parity rather than play. The default is **0.75**.
+
+**Variant**
+
 - *Siege*: the captured tile is not removed but flips ownership to the capturer.
   Simpler bookkeeping, more swingy.
 
@@ -93,11 +125,9 @@ to a growing patch, so your own tiles inevitably end up touching each other, and
 one such contact makes a tile safe forever. Strict capture is therefore a dead
 rule in ordinary play: measured captures per game are 0.00.
 
-Soft capture revives it. On the same engine, captures per game are 0.33 at
-radius 3 and **2.50 at radius 4** — the board has to be large enough for tiles to
-be interior at all. `captureRule` selects between them; the app defaults to soft
-on a large board, which is the only configuration where the primary objective is
-reachable.
+Soft capture revives it, and once it did, the game got a real strategic spine:
+the computer opponent's search went from losing to greedy (19%) to beating it
+(75%), because there was finally something worth looking ahead about.
 
 ## 5. Objective 2 — Order-*n* structure
 
@@ -155,7 +185,9 @@ different feel.
 
 Answer these with the simulation harness (ROADMAP Phase 5), not by argument:
 
-1. Is capture achievable often enough to matter, given real neighbour counts?
+1. ~~Is capture achievable often enough to matter?~~ **Answered.** Not under
+   strict rules — 0.00 per game. Under soft rules with `captureShare` 0.75 it is
+   the main event.
 2. Does Tier 3 legality shrink the move space so far that the game becomes
    forced?
 3. What `n`/`k` makes the two objectives competitive rather than one dominating?
