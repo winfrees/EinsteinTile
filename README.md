@@ -39,8 +39,11 @@ npm test             # 21 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
-Hover a kite to preview a placement, <kbd>R</kbd> to rotate, <kbd>F</kbd> to
-switch handedness, click to place.
+Your tile follows the cursor at all times: it snaps to the grid in your colour
+wherever it can legally land, and floats free in grey where it cannot. A readout
+in the top corner of the board shows the same tile at its true orientation, so
+handedness and rotation are readable without moving the mouse. <kbd>R</kbd>
+rotates, <kbd>F</kbd> switches handedness, click to place.
 
 ## Windows executable
 

@@ -31,6 +31,7 @@ const PLAYER_NAMES = ["Amber", "Teal"];
 let state: GameState;
 let orientation = 0;
 let hover: Move | null = null;
+let cursor: { x: number; y: number } | null = null;
 let history: GameState[] = [];
 let boardRadius = 3;
 
@@ -38,6 +39,8 @@ const svg = document.getElementById("board") as unknown as SVGSVGElement;
 const gridLayer = document.getElementById("grid") as unknown as SVGGElement;
 const tileLayer = document.getElementById("tiles") as unknown as SVGGElement;
 const ghostLayer = document.getElementById("ghost") as unknown as SVGGElement;
+const hudPath = document.getElementById("hud-path") as unknown as SVGPathElement;
+const hudSvg = document.getElementById("hud-tile") as unknown as SVGSVGElement;
 
 // --- projection --------------------------------------------------------------
 
@@ -53,6 +56,42 @@ function pathOf(loop: Pt[]): string {
       return `${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`;
     })
     .join("")}Z`;
+}
+
+// --- the oriented tile, detached from the lattice -----------------------------
+// The floating cursor tile and the corner readout both need the Hat's outline
+// at a given orientation, positioned freely rather than snapped to cells. Each
+// orientation is projected once and cached, centred on its bounding box so it
+// sits under the cursor rather than beside it.
+
+type Poly = readonly (readonly [number, number])[];
+
+const ORIENTED: Poly[] = HAT_ORIENTATIONS.map((shape) => {
+  const pts = outline(shape)!.map(project);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  return pts.map(([x, y]) => [x - cx, y - cy] as const);
+});
+
+/** Half-extent covering every orientation, so the readout never rescales. */
+const ORIENTED_EXTENT = Math.max(
+  ...ORIENTED.flatMap((poly) => poly.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y)))),
+);
+
+function polyPath(poly: Poly, dx = 0, dy = 0): string {
+  return `${poly
+    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${(x + dx).toFixed(2)} ${(y + dy).toFixed(2)}`)
+    .join("")}Z`;
+}
+
+/** Pointer position in the board's own coordinate system. */
+function toBoardPoint(e: PointerEvent): { x: number; y: number } | null {
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return null;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+  return { x: p.x, y: p.y };
 }
 
 // --- setup -------------------------------------------------------------------
@@ -128,6 +167,8 @@ function pickMove(cell: Cell): Move | null {
 function onHover(cell: Cell): void {
   if (state.finished) return;
   hover = pickMove(cell);
+  const occupant = state.board.get(cell);
+  if (occupant !== undefined) showTileInfo(occupant, encirclement(state, occupant));
   renderGhost();
 }
 
@@ -190,25 +231,60 @@ function renderTiles(): void {
     if (threat >= 0.999) path.classList.add("doomed");
     else if (threat >= 0.7) path.classList.add("threatened");
 
-    path.addEventListener("pointerenter", () => {
-      showTileInfo(tile.id, threat);
-    });
     tileLayer.appendChild(path);
   }
 }
 
+/**
+ * The tile follows the cursor at all times, so its orientation is always
+ * legible. Where a legal placement exists it snaps to the lattice — that is
+ * where the tile would actually land. Where none does, it floats free under the
+ * cursor in a blocked style, which reads as "this orientation does not fit
+ * here" rather than as the tile having vanished.
+ */
 function renderGhost(): void {
   ghostLayer.replaceChildren();
-  if (!hover || state.finished) return;
-  const loop = outline(hover.cells);
-  if (!loop) return;
+  if (state.finished) return;
+
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", pathOf(loop));
-  path.setAttribute(
-    "class",
-    `ghost p${state.current}${hover.orientation >= 6 ? " reflected" : ""}`,
-  );
+  const reflected = orientation >= 6 ? " reflected" : "";
+
+  if (hover) {
+    const loop = outline(hover.cells);
+    if (!loop) return;
+    path.setAttribute("d", pathOf(loop));
+    path.setAttribute("class", `ghost p${state.current}${reflected}`);
+  } else if (cursor) {
+    path.setAttribute("d", polyPath(ORIENTED[orientation], cursor.x, cursor.y));
+    path.setAttribute("class", `ghost blocked${reflected}`);
+  } else {
+    return;
+  }
+
   ghostLayer.appendChild(path);
+}
+
+/** Corner readout: the tile at true orientation, plus hand and rotation. */
+function renderHud(): void {
+  const pad = 6;
+  const half = ORIENTED_EXTENT + pad;
+  hudSvg.setAttribute("viewBox", `${-half} ${-half} ${2 * half} ${2 * half}`);
+
+  hudPath.setAttribute("d", polyPath(ORIENTED[orientation]));
+  hudPath.setAttribute(
+    "class",
+    `hud-tile-shape p${state.current}${orientation >= 6 ? " reflected" : ""}`,
+  );
+
+  const hand = handOf(orientation);
+  text("hud-hand", hand === "left" ? "Left-handed" : "Right-handed");
+  text("hud-rot", `${(orientation % 6) * 60}°`);
+
+  const hud = document.getElementById("hud");
+  if (hud) {
+    hud.dataset.hand = hand;
+    hud.dataset.player = String(state.current);
+  }
 }
 
 function text(id: string, value: string): void {
@@ -217,6 +293,7 @@ function text(id: string, value: string): void {
 }
 
 function renderStatus(): void {
+  renderHud();
   const w = winner(state);
   const hand = handOf(orientation);
 
@@ -311,8 +388,14 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "u" || e.key === "U") undo();
 });
 
+svg.addEventListener("pointermove", (e) => {
+  cursor = toBoardPoint(e as PointerEvent);
+  renderGhost();
+});
+
 svg.addEventListener("pointerleave", () => {
   hover = null;
+  cursor = null;
   renderGhost();
 });
 

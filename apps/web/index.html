@@ -12,11 +12,26 @@
   <body>
     <main>
       <section class="board-pane">
-        <svg id="board" xmlns="http://www.w3.org/2000/svg">
-          <g id="grid"></g>
-          <g id="tiles"></g>
-          <g id="ghost"></g>
-        </svg>
+        <div class="board-wrap">
+          <svg id="board" xmlns="http://www.w3.org/2000/svg">
+            <g id="grid"></g>
+            <g id="tiles"></g>
+            <g id="ghost"></g>
+          </svg>
+
+          <!-- Orientation readout: the tile drawn at its true orientation, so
+               handedness and rotation are readable without moving the mouse. -->
+          <div id="hud" class="hud" data-hand="right">
+            <svg id="hud-tile" class="hud-tile" xmlns="http://www.w3.org/2000/svg">
+              <path id="hud-path"></path>
+            </svg>
+            <div class="hud-meta">
+              <div id="hud-hand" class="hud-hand">Right-handed</div>
+              <div id="hud-rot" class="hud-rot">0°</div>
+              <div class="hud-keys"><kbd>R</kbd> rotate · <kbd>F</kbd> flip</div>
+            </div>
+          </div>
+        </div>
         <p id="message" class="message"></p>
       </section>
 
@@ -83,8 +98,15 @@
             tile is removed, leaving a Hat-shaped hole either player can refill.
           </p>
           <p>
-            Hover a kite to preview; <kbd>R</kbd> rotates, <kbd>F</kbd> switches
-            between right- and left-handed tiles.
+            Your tile follows the cursor at all times. Where it can legally
+            land it snaps to the grid in your colour; where it cannot it floats
+            free in grey. <kbd>R</kbd> rotates, <kbd>F</kbd> switches between
+            right- and left-handed tiles.
+          </p>
+          <p>
+            The readout in the top corner of the board shows the same tile at
+            its true orientation, so you can read handedness and rotation
+            without moving the mouse.
           </p>
         </details>
       </aside>
