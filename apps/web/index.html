@@ -83,7 +83,9 @@
           </thead>
           <tbody>
             <tr><th>Score</th><td id="score-0">0</td><td id="score-1">0</td></tr>
-            <tr><th>Captures</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
+            <tr><th>Conversion bonus</th><td id="bonus-0">—</td><td id="bonus-1">—</td></tr>
+            <tr><th>Converted</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
+            <tr><th>Tiles held</th><td id="tiles-0">0</td><td id="tiles-1">0</td></tr>
             <tr><th>Right-handed</th><td id="right-0">—</td><td id="right-1">—</td></tr>
             <tr class="scarce">
               <th>Left-handed</th><td id="left-0">—</td><td id="left-1">—</td>
@@ -97,7 +99,7 @@
           way into the H metatile. Spend them carefully.
         </p>
 
-        <h2>Under threat</h2>
+        <h2>Close to converting</h2>
         <ul id="threats" class="threats"></ul>
 
         <p class="legal">Legal placements available: <span id="legal">—</span></p>
@@ -109,9 +111,12 @@
             opening move, share an edge with the existing patch.
           </p>
           <p>
-            <strong>Objective:</strong> surround an opponent's tile completely —
-            every edge of it touching placed tiles — to capture it. A captured
-            tile is removed, leaving a Hat-shaped hole either player can refill.
+            <strong>Objective:</strong> take enough of an opponent tile's
+            perimeter and it <em>converts</em> — it changes to your colour and
+            stays on the board, so every capture is a two-tile swing. Converting
+            can cascade: a turned tile counts towards its neighbours.
+            Each conversion also lifts your final total by a percentage, so
+            turning tiles compounds.
           </p>
           <p>
             Under <em>soft</em> capture you need three quarters of a tile's

@@ -8,12 +8,13 @@
 
 import {
   captureThreat,
+  finalScore,
   type GameState,
   type PlayerId,
 } from "../../rules/src/game.js";
 
 export interface Weights {
-  /** Points already banked from captures. The only real currency. */
+  /** Banked points including the conversion bonus. The real currency. */
   capture: number;
   /** Progress towards capturing an opponent tile. */
   pressure: number;
@@ -21,7 +22,11 @@ export interface Weights {
   exposure: number;
   /** Cost of having spent a scarce reflected tile. */
   reflectedSpend: number;
-  /** Reward for tiles still on the board. */
+  /**
+   * Reward for holding tiles. Under conversion this matters more than it looks:
+   * turning a tile moves it from one column to the other, so presence tracks
+   * the two-tile swing that capture produces.
+   */
   presence: number;
 }
 
@@ -30,7 +35,7 @@ export const DEFAULT_WEIGHTS: Weights = {
   pressure: 34,
   exposure: 46,
   reflectedSpend: 9,
-  presence: 3,
+  presence: 6,
 };
 
 const other = (p: PlayerId): PlayerId => (p === 0 ? 1 : 0);
@@ -69,7 +74,7 @@ export function evaluate(
     state.config.inventory.left - state.inventories[me].left;
 
   return (
-    w.capture * (state.scores[me] - state.scores[them]) +
+    w.capture * (finalScore(state, me) - finalScore(state, them)) +
     w.pressure * pressure -
     w.exposure * exposure -
     w.reflectedSpend * spentLeft +

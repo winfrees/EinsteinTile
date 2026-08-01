@@ -35,7 +35,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 37 tests, including a full re-derivation of the Hat
+npm test             # 41 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
@@ -146,8 +146,14 @@ tile's perimeter, counting **only their own edges** towards it. The defender's
 tiles, empty space and the board wall all count against the attacker, so
 reinforcing your own threatened tile always helps and can never hand it over —
 a property an earlier majority-plus-enclosure formulation got backwards, since
-filling the last gap yourself completed the ring. Details, the threshold sweep
-and the regression tests are in
+filling the last gap yourself completed the ring.
+
+A captured tile **converts** rather than disappearing: it changes colour and
+stays, so each capture is a two-tile swing, and conversions cascade into
+neighbours. Each one also lifts the final total by 5%. Measured at radius 4,
+conversion gives 2.6 captures per game against 11.1 under removal — rarer but
+far weightier, since a turned tile immediately defends itself. Details, the
+threshold sweep and the regression tests are in
 [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) section 4.
 
 What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring

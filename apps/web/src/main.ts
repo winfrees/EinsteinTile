@@ -15,17 +15,19 @@ import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
 import {
   applyMove,
   boardCells,
+  captureThreat,
   cloneGame,
   createGame,
   DEFAULT_CONFIG,
   DEFAULT_INVENTORY,
-  encirclement,
+  finalScore,
   type GameState,
   handOf,
   legalMoves,
   type Move,
   pass,
   type PlayerId,
+  tileCounts,
   winner,
 } from "../../../packages/rules/src/game.js";
 
@@ -227,20 +229,7 @@ function invalidateMoves(): void {
   moveCentres.clear();
 }
 
-function centreOf(move: Move): [number, number] {
-  let sx = 0;
-  let sy = 0;
-  let n = 0;
-  for (const cell of move.cells) {
-    for (const v of cellVertices(cell)) {
-      const [x, y] = project(v);
-      sx += x;
-      sy += y;
-      n++;
-    }
-  }
-  return [sx / n, sy / n];
-}
+const centreOf = (move: Move): [number, number] => centreOfCells(move.cells);
 
 /** How far from a placement's centre the cursor may sit and still snap to it. */
 const SNAP_RADIUS = ORIENTED_EXTENT;
@@ -289,7 +278,7 @@ function onHover(cell: Cell): void {
   if (state.finished) return;
   const occupant = state.board.get(cell) ?? null;
   if (occupant !== null && occupant !== lastInfoTile) {
-    showTileInfo(occupant, encirclement(state, occupant));
+    showTileInfo(occupant, captureThreat(state, occupant));
   }
   lastInfoTile = occupant;
 }
@@ -447,12 +436,36 @@ function renderTiles(): void {
       `tile p${tile.owner}${tile.reflected ? " reflected" : ""}`,
     );
 
-    const threat = encirclement(state, tile.id);
-    if (threat >= 0.999) path.classList.add("doomed");
-    else if (threat >= 0.7) path.classList.add("threatened");
+    const threat = captureThreat(state, tile.id);
+    if (threat >= 0.85) path.classList.add("doomed");
+    else if (threat >= 0.55) path.classList.add("threatened");
 
     tileLayer.appendChild(path);
+
+    const [cx, cy] = centreOfCells(tile.cells);
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", cx.toFixed(2));
+    label.setAttribute("y", cy.toFixed(2));
+    label.setAttribute("class", `tile-label p${tile.owner}`);
+    label.textContent = String(tile.id);
+    tileLayer.appendChild(label);
   }
+}
+
+/** Centre of a set of cells in board coordinates. */
+function centreOfCells(cells: readonly Cell[]): [number, number] {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (const cell of cells) {
+    for (const v of cellVertices(cell)) {
+      const [x, y] = project(v);
+      sx += x;
+      sy += y;
+      n++;
+    }
+  }
+  return [sx / n, sy / n];
 }
 
 /**
@@ -538,8 +551,12 @@ function renderStatus(): void {
   );
   text("orientation", `${hand}-handed, rotation ${orientation % 6}`);
 
+  const tiles = tileCounts(state);
   for (const p of [0, 1] as PlayerId[]) {
-    text(`score-${p}`, String(state.scores[p]));
+    const bonus = Math.round(state.config.conversionBonus * state.captures[p] * 100);
+    text(`score-${p}`, String(finalScore(state, p)));
+    text(`bonus-${p}`, bonus > 0 ? `+${bonus}%` : "—");
+    text(`tiles-${p}`, String(tiles[p]));
     text(`captures-${p}`, String(state.captures[p]));
     text(`right-${p}`, String(state.inventories[p].right));
     text(`left-${p}`, String(state.inventories[p].left));
@@ -550,8 +567,8 @@ function renderStatus(): void {
   text("legal", `${here} in this orientation · ${total} in all`);
 
   const threats = [...state.tiles.values()]
-    .map((t) => ({ t, e: encirclement(state, t.id) }))
-    .filter((x) => x.e >= 0.7)
+    .map((t) => ({ t, e: captureThreat(state, t.id) }))
+    .filter((x) => x.e >= 0.5)
     .sort((a, b) => b.e - a.e)
     .slice(0, 5);
   const list = document.getElementById("threats");

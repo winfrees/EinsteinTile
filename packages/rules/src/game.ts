@@ -30,6 +30,21 @@ export interface GameConfig {
   /** Points awarded for capturing a tile. */
   captureValue: number;
   /**
+   * What happens to a captured tile.
+   *
+   *   convert — it changes colour to the capturer and stays on the board, so
+   *             capture is a two-tile swing and the board records the whole
+   *             history of the fight.
+   *   remove  — it is taken off, leaving a Hat-shaped hole either player may
+   *             refill.
+   */
+  captureMode: "convert" | "remove";
+  /**
+   * Bonus applied to a player's final total, per tile they converted. At 0.05
+   * a player who turned six tiles finishes with 30% more than they scored.
+   */
+  conversionBonus: number;
+  /**
    * How encirclement resolves. See docs/GAME-DESIGN.md section 4.
    *
    *   strict — every neighbour must belong to a single opponent. A tile of the
@@ -102,6 +117,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   boardRadius: 3,
   inventory: DEFAULT_INVENTORY,
   captureValue: 10,
+  captureMode: "convert",
+  conversionBonus: 0.05,
   captureRule: "strict",
   captureShare: 0.75,
 };
@@ -279,26 +296,58 @@ function advance(state: GameState, detectStalemate = true): void {
 export function resolveCaptures(state: GameState, capturer: PlayerId): number[] {
   const board = boardCells(state.config.boardRadius);
   const soft = state.config.captureRule === "soft";
-  const removed: number[] = [];
+  const convert = state.config.captureMode === "convert";
+  const taken: number[] = [];
 
-  for (const tile of [...state.tiles.values()]) {
-    if (tile.owner === capturer) continue;
+  // Converting a tile changes who holds the perimeter of its neighbours, which
+  // can bring one of them over the line too. Resolve repeatedly until nothing
+  // more falls. This terminates: every pass hands at least one tile to the
+  // capturer, and their own tiles are never candidates.
+  for (let pass = 0; pass < state.tiles.size + 1; pass++) {
+    let changed = false;
 
-    const share = boundaryShare(state, tile, board);
-    const taken = soft
-      ? share.byPlayer[capturer] >= share.total * state.config.captureShare
-      : share.enclosed &&
-        share.owners.size === 1 &&
-        share.owners.has(capturer);
-    if (!taken) continue;
+    for (const tile of [...state.tiles.values()]) {
+      if (tile.owner === capturer) continue;
 
-    for (const c of tile.cells) state.board.delete(c);
-    state.tiles.delete(tile.id);
-    state.scores[capturer] += state.config.captureValue;
-    state.captures[capturer] += 1;
-    removed.push(tile.id);
+      const share = boundaryShare(state, tile, board);
+      const falls = soft
+        ? share.byPlayer[capturer] >= share.total * state.config.captureShare
+        : share.enclosed && share.owners.size === 1 && share.owners.has(capturer);
+      if (!falls) continue;
+
+      if (convert) {
+        tile.owner = capturer;
+      } else {
+        for (const c of tile.cells) state.board.delete(c);
+        state.tiles.delete(tile.id);
+      }
+      state.scores[capturer] += state.config.captureValue;
+      state.captures[capturer] += 1;
+      taken.push(tile.id);
+      changed = true;
+    }
+
+    if (!changed) break;
   }
-  return removed;
+  return taken;
+}
+
+/**
+ * A player's total, including the conversion bonus. Conversions are worth their
+ * points twice over: once when banked, and again as a percentage lift on
+ * everything else — turning tiles is meant to compound.
+ */
+export function finalScore(state: GameState, player: PlayerId): number {
+  const base = state.scores[player];
+  const bonus = 1 + state.config.conversionBonus * state.captures[player];
+  return Math.round(base * bonus);
+}
+
+/** Tiles currently owned by each player. */
+export function tileCounts(state: GameState): [number, number] {
+  const counts: [number, number] = [0, 0];
+  for (const tile of state.tiles.values()) counts[tile.owner]++;
+  return counts;
 }
 
 interface BoundaryShare {
@@ -447,12 +496,14 @@ export function cloneGame(g: GameState): GameState {
 
 export function winner(state: GameState): PlayerId | "draw" | null {
   if (!state.finished) return null;
-  if (state.scores[0] === state.scores[1]) {
-    if (state.tiles.size === 0) return "draw";
-    const placed: [number, number] = [0, 0];
-    for (const t of state.tiles.values()) placed[t.owner]++;
-    if (placed[0] === placed[1]) return "draw";
-    return placed[0] > placed[1] ? 0 : 1;
-  }
-  return state.scores[0] > state.scores[1] ? 0 : 1;
+
+  const a = finalScore(state, 0);
+  const b = finalScore(state, 1);
+  if (a !== b) return a > b ? 0 : 1;
+
+  // Equal points: the larger holding wins. Under conversion this is a real
+  // measure, since taking a tile moves it from one column to the other.
+  const [ta, tb] = tileCounts(state);
+  if (ta === tb) return "draw";
+  return ta > tb ? 0 : 1;
 }
