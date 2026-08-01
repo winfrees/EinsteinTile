@@ -15,6 +15,7 @@ import {
   applyMove,
   boardCells,
   createGame,
+  DEFAULT_INVENTORY,
   encirclement,
   type GameState,
   handOf,
@@ -96,11 +97,33 @@ function toBoardPoint(e: PointerEvent): { x: number; y: number } | null {
 
 // --- setup -------------------------------------------------------------------
 
+/**
+ * Inventory and board size can be overridden from the query string, e.g.
+ * `?right=27&left=4&radius=3`. The balance of n to k is the central open
+ * question in the design — see docs/GAME-DESIGN.md — so being able to try a
+ * ratio without editing code is worth the handful of lines.
+ */
+function configFromUrl(): { right: number; left: number } | null {
+  const params = new URLSearchParams(location.search);
+  const radius = Number(params.get("radius"));
+  if (Number.isInteger(radius) && radius >= 1 && radius <= 6) boardRadius = radius;
+
+  const right = Number(params.get("right"));
+  const left = Number(params.get("left"));
+  if (!params.has("right") && !params.has("left")) return null;
+  return {
+    right: Number.isInteger(right) && right >= 0 ? right : DEFAULT_INVENTORY.right,
+    left: Number.isInteger(left) && left >= 0 ? left : DEFAULT_INVENTORY.left,
+  };
+}
+
 function newGame(): void {
-  state = createGame({ boardRadius });
+  const inventory = configFromUrl();
+  state = createGame(inventory ? { boardRadius, inventory } : { boardRadius });
   history = [];
   orientation = 0;
   hover = null;
+  cursor = null;
   drawGrid();
   render();
 }
@@ -133,7 +156,6 @@ function drawGrid(): void {
     path.setAttribute("class", "kite");
     path.dataset.cell = String(cell);
     path.addEventListener("pointerenter", () => onHover(cell));
-    path.addEventListener("pointerdown", () => onClick(cell));
     gridLayer.appendChild(path);
 
     for (const v of vs) {
@@ -154,47 +176,170 @@ function drawGrid(): void {
 
 // --- interaction -------------------------------------------------------------
 
-function movesAt(cell: Cell): Move[] {
-  return legalMoves(state).filter((m) => m.cells.includes(cell));
+// Legal moves are recomputed once per position, not once per mouse move, and
+// each is given a centre in board coordinates so the cursor can be matched
+// against them cheaply.
+let cachedMoves: Move[] | null = null;
+const moveCentres = new Map<Move, [number, number]>();
+
+function currentMoves(): Move[] {
+  if (!cachedMoves) {
+    cachedMoves = legalMoves(state);
+    moveCentres.clear();
+    for (const m of cachedMoves) moveCentres.set(m, centreOf(m));
+  }
+  return cachedMoves;
 }
 
-/** Prefer the currently selected orientation; otherwise show nothing. */
-function pickMove(cell: Cell): Move | null {
-  const here = movesAt(cell);
-  return here.find((m) => m.orientation === orientation) ?? null;
+function invalidateMoves(): void {
+  cachedMoves = null;
+  moveCentres.clear();
 }
+
+function centreOf(move: Move): [number, number] {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (const cell of move.cells) {
+    for (const v of cellVertices(cell)) {
+      const [x, y] = project(v);
+      sx += x;
+      sy += y;
+      n++;
+    }
+  }
+  return [sx / n, sy / n];
+}
+
+/** How far from a placement's centre the cursor may sit and still snap to it. */
+const SNAP_RADIUS = ORIENTED_EXTENT;
+
+/**
+ * The legal placement nearest the cursor, in the current orientation.
+ *
+ * The previous version asked a much narrower question — "is there a placement
+ * covering the exact kite under the pointer?" — which made most of the board
+ * look illegal. In a typical mid-game position only a handful of the 35 legal
+ * moves share your current orientation, so unless the cursor happened to land
+ * on one of their eight kites you saw nothing, even with an obvious gap in
+ * front of you. Matching on proximity instead means the tile is offered
+ * wherever it can actually go.
+ */
+function nearestMove(): Move | null {
+  if (!cursor || state.finished) return null;
+  let best: Move | null = null;
+  let bestDistance = Infinity;
+  for (const move of currentMoves()) {
+    if (move.orientation !== orientation) continue;
+    const centre = moveCentres.get(move);
+    if (!centre) continue;
+    const d = Math.hypot(centre[0] - cursor.x, centre[1] - cursor.y);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = move;
+    }
+  }
+  return bestDistance <= SNAP_RADIUS ? best : null;
+}
+
+/** Count of placements available in a given orientation. */
+function movesFor(o: number): number {
+  return currentMoves().filter((m) => m.orientation === o).length;
+}
+
+/** Count of placements available in the orientation currently selected. */
+function movesInOrientation(): number {
+  return movesFor(orientation);
+}
+
+let lastInfoTile: number | null = null;
 
 function onHover(cell: Cell): void {
   if (state.finished) return;
-  hover = pickMove(cell);
-  const occupant = state.board.get(cell);
-  if (occupant !== undefined) showTileInfo(occupant, encirclement(state, occupant));
-  renderGhost();
+  const occupant = state.board.get(cell) ?? null;
+  if (occupant !== null && occupant !== lastInfoTile) {
+    showTileInfo(occupant, encirclement(state, occupant));
+  }
+  lastInfoTile = occupant;
 }
 
-function onClick(cell: Cell): void {
+/** Places whatever is currently previewed, so what you see is what you get. */
+function onClick(): void {
   if (state.finished) return;
-  const move = pickMove(cell);
-  if (!move) {
-    flashMessage("No legal placement there in this orientation — press R or F.");
+  if (!hover) {
+    const inOrientation = movesInOrientation();
+    flashMessage(
+      inOrientation === 0
+        ? "This orientation does not fit anywhere — press R to rotate or F to flip."
+        : "Move closer to a legal spot; this orientation fits in " +
+          `${inOrientation} place${inOrientation === 1 ? "" : "s"}.`,
+    );
     return;
   }
   history.push(snapshot(state));
-  applyMove(state, move);
+  applyMove(state, hover);
   hover = null;
   render();
 }
 
+/**
+ * Rotate to the next orientation that can actually be played.
+ *
+ * A single orientation frequently fits nowhere on the board — in a typical
+ * position roughly half of the twelve do — so plain rotation left you cycling
+ * blind through dead angles with no indication that the tile was placeable at
+ * all. Skipping them means R always lands somewhere useful. The readout shows
+ * the true rotation, so the jump is visible rather than mysterious.
+ */
 function cycleRotation(delta: number): void {
   const hand = orientation >= 6 ? 6 : 0;
-  const r = (((orientation - hand + delta) % 6) + 6) % 6;
-  orientation = hand + r;
-  renderGhost();
-  renderStatus();
+  const from = orientation - hand;
+
+  for (let step = 1; step <= 6; step++) {
+    const candidate = hand + ((((from + delta * step) % 6) + 6) % 6);
+    if (movesFor(candidate) > 0) {
+      orientation = candidate;
+      refreshPreview();
+      return;
+    }
+  }
+
+  // Nothing in this hand fits. Still rotate, so the key feels responsive.
+  orientation = hand + ((((from + delta) % 6) + 6) % 6);
+  flashMessage("No rotation of this hand fits anywhere — press F to switch hands.");
+  refreshPreview();
 }
 
+/**
+ * Switching hands is refused when that hand is empty. Left-handed tiles run out
+ * quickly — there are only four — and silently entering a mode where nothing
+ * can be placed reads as the game forbidding legal moves.
+ */
 function toggleHand(): void {
-  orientation = orientation >= 6 ? orientation - 6 : orientation + 6;
+  const target = orientation >= 6 ? "right" : "left";
+  if (state.inventories[state.current][target] === 0) {
+    flashMessage(`No ${target}-handed tiles left — staying ${target === "left" ? "right" : "left"}-handed.`);
+    return;
+  }
+
+  const hand = orientation >= 6 ? 0 : 6;
+  const r = orientation % 6;
+  let next = hand + r;
+  if (movesFor(next) === 0) {
+    for (let step = 1; step <= 6; step++) {
+      const candidate = hand + ((r + step) % 6);
+      if (movesFor(candidate) > 0) {
+        next = candidate;
+        break;
+      }
+    }
+  }
+  orientation = next;
+  refreshPreview();
+}
+
+function refreshPreview(): void {
+  hover = nearestMove();
   renderGhost();
   renderStatus();
 }
@@ -209,7 +354,46 @@ function undo(): void {
 
 // --- rendering ---------------------------------------------------------------
 
+/**
+ * After a move the board has changed, and the orientation still selected may
+ * now fit nowhere — which looks exactly like the game refusing a legal move.
+ * Rotate to one that fits, staying within the current hand: crossing to the
+ * other hand on the player's behalf could spend a scarce reflected tile they
+ * never chose to spend.
+ */
+function ensurePlayableOrientation(): void {
+  if (state.finished || movesFor(orientation) > 0) return;
+
+  const hand = orientation >= 6 ? 6 : 0;
+  const from = orientation % 6;
+  for (let step = 1; step <= 6; step++) {
+    const candidate = hand + ((from + step) % 6);
+    if (movesFor(candidate) > 0) {
+      orientation = candidate;
+      return;
+    }
+  }
+
+  // Nothing in this hand fits. Crossing hands is normally the player's call,
+  // but not when the current hand is empty — then it is the only hand they
+  // have, and leaving them pointed at it just reads as a broken board.
+  const handName = hand === 6 ? "left" : "right";
+  if (state.inventories[state.current][handName] > 0) return;
+
+  const other = hand === 6 ? 0 : 6;
+  for (let step = 0; step < 6; step++) {
+    const candidate = other + ((from + step) % 6);
+    if (movesFor(candidate) > 0) {
+      orientation = candidate;
+      return;
+    }
+  }
+}
+
 function render(): void {
+  invalidateMoves();
+  ensurePlayableOrientation();
+  hover = nearestMove();
   renderTiles();
   renderGhost();
   renderStatus();
@@ -277,8 +461,9 @@ function renderHud(): void {
   );
 
   const hand = handOf(orientation);
+  const fits = state.finished ? 0 : movesInOrientation();
   text("hud-hand", hand === "left" ? "Left-handed" : "Right-handed");
-  text("hud-rot", `${(orientation % 6) * 60}°`);
+  text("hud-rot", `${(orientation % 6) * 60}° · ${fits} fit${fits === 1 ? "" : "s"}`);
 
   const hud = document.getElementById("hud");
   if (hud) {
@@ -317,8 +502,9 @@ function renderStatus(): void {
     text(`left-${p}`, String(state.inventories[p].left));
   }
 
-  const legal = state.finished ? 0 : legalMoves(state).length;
-  text("legal", String(legal));
+  const total = state.finished ? 0 : currentMoves().length;
+  const here = state.finished ? 0 : movesInOrientation();
+  text("legal", `${here} in this orientation · ${total} in all`);
 
   const threats = [...state.tiles.values()]
     .map((t) => ({ t, e: encirclement(state, t.id) }))
@@ -390,12 +576,16 @@ window.addEventListener("keydown", (e) => {
 
 svg.addEventListener("pointermove", (e) => {
   cursor = toBoardPoint(e as PointerEvent);
+  hover = nearestMove();
   renderGhost();
 });
+
+svg.addEventListener("pointerdown", () => onClick());
 
 svg.addEventListener("pointerleave", () => {
   hover = null;
   cursor = null;
+  lastInfoTile = null;
   renderGhost();
 });
 

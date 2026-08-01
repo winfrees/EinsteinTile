@@ -35,15 +35,19 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 21 tests, including a full re-derivation of the Hat
+npm test             # 25 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
-Your tile follows the cursor at all times: it snaps to the grid in your colour
-wherever it can legally land, and floats free in grey where it cannot. A readout
-in the top corner of the board shows the same tile at its true orientation, so
-handedness and rotation are readable without moving the mouse. <kbd>R</kbd>
-rotates, <kbd>F</kbd> switches handedness, click to place.
+Your tile follows the cursor at all times: it snaps to the nearest legal spot in
+your colour, and floats free in grey when none is in range. A readout in the top
+corner shows the same tile at its true orientation with the number of places it
+fits, so handedness and rotation are readable without moving the mouse.
+<kbd>R</kbd> rotates — skipping orientations that fit nowhere — and <kbd>F</kbd>
+switches handedness, refusing when that hand is empty.
+
+Inventory and board size can be set from the query string for playtesting the
+n:k balance, e.g. `?right=27&left=4&radius=3`.
 
 ## Windows executable
 
