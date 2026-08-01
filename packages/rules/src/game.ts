@@ -29,6 +29,20 @@ export interface GameConfig {
   inventory: Inventory;
   /** Points awarded for capturing a tile. */
   captureValue: number;
+  /**
+   * How encirclement resolves. See docs/GAME-DESIGN.md section 4.
+   *
+   *   strict — every neighbour must belong to a single opponent. A tile of the
+   *            owner's own side touching it makes it permanently safe.
+   *   soft   — every neighbour must be occupied, and one opponent must hold a
+   *            strict majority of them. Friendly neighbours dilute rather than
+   *            veto.
+   *
+   * Measured over AI self-play, strict capture never fires: 91% of tiles end up
+   * touching a friendly tile and a further 56% touch the board edge, so the
+   * strict condition is unreachable in ordinary play.
+   */
+  captureRule: "strict" | "soft";
 }
 
 export interface Tile {
@@ -76,6 +90,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   boardRadius: 3,
   inventory: DEFAULT_INVENTORY,
   captureValue: 10,
+  captureRule: "strict",
 };
 
 export function createGame(config: Partial<GameConfig> = {}): GameState {
@@ -175,9 +190,29 @@ export function isLegal(state: GameState, move: Move): boolean {
   );
 }
 
+export interface ApplyOptions {
+  /**
+   * Re-derive the legal moves and confirm this is one of them. On by default.
+   * Search turns it off: it plays moves straight from the generator, and
+   * re-generating them to check costs more than everything else combined.
+   */
+  validate?: boolean;
+  /**
+   * Detect a position where neither side can move. Also a move generation, and
+   * also skippable in search, which discovers exhaustion by getting no move
+   * back and passing.
+   */
+  detectStalemate?: boolean;
+}
+
 /** Apply a move, mutating and returning the state. Throws if illegal. */
-export function applyMove(state: GameState, move: Move): GameState {
-  if (!isLegal(state, move)) throw new Error("illegal move");
+export function applyMove(
+  state: GameState,
+  move: Move,
+  options: ApplyOptions = {},
+): GameState {
+  const { validate = true, detectStalemate = true } = options;
+  if (validate && !isLegal(state, move)) throw new Error("illegal move");
 
   const player = state.current;
   const hand = handOf(move.orientation);
@@ -196,7 +231,7 @@ export function applyMove(state: GameState, move: Move): GameState {
   const captured = resolveCaptures(state, player);
   state.history.push({ player, move, captured });
   state.passes = 0;
-  advance(state);
+  advance(state, detectStalemate);
   return state;
 }
 
@@ -209,9 +244,9 @@ export function pass(state: GameState): GameState {
   return state;
 }
 
-function advance(state: GameState): void {
+function advance(state: GameState, detectStalemate = true): void {
   state.current = state.current === 0 ? 1 : 0;
-  if (!state.finished && legalMoves(state).length === 0) {
+  if (detectStalemate && !state.finished && legalMoves(state).length === 0) {
     // The player to act is stuck. If the other player is too, the game is over.
     const other: PlayerId = state.current === 0 ? 1 : 0;
     const probe = { ...state, current: other };
@@ -230,32 +265,43 @@ function advance(state: GameState): void {
  */
 export function resolveCaptures(state: GameState, capturer: PlayerId): number[] {
   const board = boardCells(state.config.boardRadius);
+  const soft = state.config.captureRule === "soft";
   const removed: number[] = [];
 
   for (const tile of [...state.tiles.values()]) {
     if (tile.owner === capturer) continue;
+
     const own = new Set(tile.cells);
-    let surrounded = true;
+    let enclosed = true;
+    let total = 0;
+    let byCapturer = 0;
     const neighbourOwners = new Set<PlayerId>();
 
     outer: for (const cell of tile.cells) {
       for (const nb of cellNeighbours(cell)) {
         if (own.has(nb)) continue;
         if (!board.has(nb)) {
-          surrounded = false; // board edge: can never be enclosed
+          enclosed = false; // board edge: the ring can never be closed
           break outer;
         }
         const id = state.board.get(nb);
         if (id === undefined) {
-          surrounded = false;
+          enclosed = false;
           break outer;
         }
-        neighbourOwners.add(state.tiles.get(id)!.owner);
+        total++;
+        const owner = state.tiles.get(id)!.owner;
+        neighbourOwners.add(owner);
+        if (owner === capturer) byCapturer++;
       }
     }
 
-    if (!surrounded) continue;
-    if (neighbourOwners.size !== 1 || !neighbourOwners.has(capturer)) continue;
+    if (!enclosed || total === 0) continue;
+
+    const taken = soft
+      ? byCapturer * 2 > total
+      : neighbourOwners.size === 1 && neighbourOwners.has(capturer);
+    if (!taken) continue;
 
     for (const c of tile.cells) state.board.delete(c);
     state.tiles.delete(tile.id);
@@ -297,10 +343,80 @@ export function encirclement(state: GameState, tileId: number): number {
     for (const nb of cellNeighbours(cell)) {
       if (own.has(nb)) continue;
       total++;
-      if (!board.has(nb) || state.board.has(nb)) covered++;
+      // An off-board neighbour can never be filled, so it is not progress
+      // towards enclosure. Counting it as covered — as this once did — made
+      // board-edge tiles read as fully enclosed when capture rules say they can
+      // never be taken at all.
+      if (board.has(nb) && state.board.has(nb)) covered++;
     }
   }
   return total === 0 ? 0 : covered / total;
+}
+
+/**
+ * How close a tile is to actually being captured, which is a stricter question
+ * than geometric enclosure. Returns 0 when capture is impossible:
+ *
+ *  - a neighbour lies off the board, so the ring can never be closed; or
+ *  - one of the tile's own side's tiles is adjacent, which permanently spoils
+ *    the "every neighbour belongs to one opponent" condition.
+ *
+ * The second case is a real defensive move: touching your own threatened tile
+ * with another of your tiles makes it uncapturable.
+ */
+export function captureThreat(state: GameState, tileId: number): number {
+  const tile = state.tiles.get(tileId);
+  if (!tile) return 0;
+  const board = boardCells(state.config.boardRadius);
+  const soft = state.config.captureRule === "soft";
+  const own = new Set(tile.cells);
+
+  let total = 0;
+  let covered = 0;
+  const byOpponent = new Map<PlayerId, number>();
+
+  for (const cell of tile.cells) {
+    for (const nb of cellNeighbours(cell)) {
+      if (own.has(nb)) continue;
+      if (!board.has(nb)) return 0;
+      total++;
+      const id = state.board.get(nb);
+      if (id === undefined) continue;
+      const owner = state.tiles.get(id)!.owner;
+      if (owner === tile.owner) {
+        // Under strict rules one friendly neighbour makes the tile permanently
+        // safe. Under soft rules it merely counts against the attacker.
+        if (!soft) return 0;
+        covered++;
+        continue;
+      }
+      covered++;
+      byOpponent.set(owner, (byOpponent.get(owner) ?? 0) + 1);
+    }
+  }
+
+  if (total === 0) return 0;
+  const strongest = Math.max(0, ...byOpponent.values());
+  if (soft) {
+    // Progress is both how closed the ring is and how much of it one opponent
+    // holds; a majority is required, so a half-held ring is no threat.
+    return (covered / total) * (strongest / total);
+  }
+  if (byOpponent.size > 1) return 0;
+  return covered / total;
+}
+
+/** A deep copy, so search can explore without disturbing the live game. */
+export function cloneGame(g: GameState): GameState {
+  return {
+    ...g,
+    board: new Map(g.board),
+    tiles: new Map([...g.tiles].map(([k, v]) => [k, { ...v, cells: [...v.cells] }])),
+    inventories: [{ ...g.inventories[0] }, { ...g.inventories[1] }],
+    scores: [...g.scores] as [number, number],
+    captures: [...g.captures] as [number, number],
+    history: [...g.history],
+  };
 }
 
 export function winner(state: GameState): PlayerId | "draw" | null {

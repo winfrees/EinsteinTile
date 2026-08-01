@@ -55,8 +55,24 @@
             Board
             <select id="radius">
               <option value="2">small</option>
-              <option value="3" selected>medium</option>
-              <option value="4">large</option>
+              <option value="3">medium</option>
+              <option value="4" selected>large</option>
+            </select>
+          </label>
+          <label class="radius">
+            Teal
+            <select id="opponent">
+              <option value="human">human</option>
+              <option value="random">AI · easy</option>
+              <option value="greedy" selected>AI · normal</option>
+              <option value="search">AI · deep</option>
+            </select>
+          </label>
+          <label class="radius">
+            Capture
+            <select id="rule">
+              <option value="soft" selected>soft</option>
+              <option value="strict">strict</option>
             </select>
           </label>
         </div>
@@ -94,8 +110,14 @@
           </p>
           <p>
             <strong>Objective:</strong> surround an opponent's tile completely —
-            every edge of it touching tiles you own — to capture it. A captured
+            every edge of it touching placed tiles — to capture it. A captured
             tile is removed, leaving a Hat-shaped hole either player can refill.
+          </p>
+          <p>
+            Under <em>soft</em> capture you need a majority of the surrounding
+            tiles. Under <em>strict</em> every one must be yours, which measured
+            self-play shows almost never happens: 91% of tiles end up touching a
+            friendly tile, and that alone makes them permanently safe.
           </p>
           <p>
             Your tile follows the cursor at all times, snapping to the nearest

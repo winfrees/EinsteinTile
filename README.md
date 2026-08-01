@@ -35,7 +35,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 25 tests, including a full re-derivation of the Hat
+npm test             # 31 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
@@ -120,12 +120,34 @@ uses a single handedness. Exactly one candidate survives, and
 | 2 — Tiling and recognition (Objective 2) | next |
 | 3 — Rules engine | done for Tier-1 legality and Objective 1 |
 | 4 — Playable web app | done — hot-seat, verified in-browser |
-| 5-9 — AI, Spectre, hardware | not started |
+| 5 — AI opponent | done — three strengths, benchmarked |
+| 6-9 — Spectre, hardware | not started |
 | Windows packaging | done — CI workflow, Electron shell, generated icon |
 
+## Playing the computer
+
+Pick an opponent for Teal in the sidebar: *easy* plays at random, *normal* takes
+the best position after one move, *deep* searches a ply further. Benchmarked at
+16 games per matchup, greedy beats random 75% of the time — but **search does
+not beat greedy** (19%), so *normal* is the strongest setting today. See
+[docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
+
+```sh
+npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
+```
+
+## A note on capture
+
+The strict rule — every neighbouring tile must be yours — turns out to fire
+essentially never: 91% of tiles end up touching one of their owner's own tiles,
+which makes them permanently immune. Measured captures per game: **0.00**. The
+soft rule requires a majority instead and brings the objective back to life
+(2.50 captures per game on a large board). The app defaults to soft; `strict`
+remains selectable. Details and the measurements are in
+[docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) section 4.
+
 What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring
-(Objective 2), any AI opponent, and the Spectre. See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+(Objective 2), and the Spectre. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Layout
 
@@ -133,6 +155,7 @@ What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring
 packages/geometry   exact kite-grid arithmetic, polyforms, the Hat
 packages/tiling     placement enumeration, backtracking packer
 packages/rules      game state, legality, capture, scoring
+packages/ai         evaluation and the computer opponent
 apps/web            hot-seat UI (SVG, no framework, no bundler)
 apps/desktop        Electron shell for the Windows build (separate install)
 tools/              derivation scripts, icon generator, static server

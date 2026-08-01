@@ -78,9 +78,26 @@ that either player may now take.
 - *Siege*: the captured tile is not removed but flips ownership to the capturer.
   Simpler bookkeeping, more swingy.
 
-**Design note.** How hard capture is depends on the neighbour-count distribution
-of a tile in a real patch, which we compute empirically in Phase 2 rather than
-assume. Capture value should be tuned against that number, not guessed.
+**Measured.** Strict capture, as originally specified, essentially never fires.
+Over AI self-play on a radius-3 board:
+
+| | share of tiles |
+| --- | --- |
+| touches the board edge (ring can never close) | 56% |
+| ever fully enclosed | 1% |
+| **touches a friendly tile** (permanent immunity under strict rules) | **91%** |
+| actually capturable | **0%** |
+
+The dominant blocker is the friendly-neighbour clause. Tiles are placed adjacent
+to a growing patch, so your own tiles inevitably end up touching each other, and
+one such contact makes a tile safe forever. Strict capture is therefore a dead
+rule in ordinary play: measured captures per game are 0.00.
+
+Soft capture revives it. On the same engine, captures per game are 0.33 at
+radius 3 and **2.50 at radius 4** — the board has to be large enough for tiles to
+be interior at all. `captureRule` selects between them; the app defaults to soft
+on a large board, which is the only configuration where the primary objective is
+reachable.
 
 ## 5. Objective 2 — Order-*n* structure
 
