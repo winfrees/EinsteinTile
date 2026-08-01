@@ -70,6 +70,11 @@ main {
 .tile.threatened { stroke: var(--warn); stroke-width: 2.2; }
 .tile.doomed { stroke: var(--warn); stroke-width: 3.2; }
 
+/* Placed tiles are decoration. If they swallowed pointer events the cursor
+   tile would vanish every time it crossed the patch. */
+#tiles { pointer-events: none; }
+#ghost { pointer-events: none; }
+
 .ghost {
   fill-opacity: 0.42;
   stroke-dasharray: 4 3;
@@ -79,6 +84,60 @@ main {
 .ghost.p0 { fill: var(--p0); stroke: var(--p0); }
 .ghost.p1 { fill: var(--p1); stroke: var(--p1); }
 .ghost.reflected { stroke-width: 2.6; }
+
+/* Floating under the cursor where no legal placement exists: still fully
+   legible as a shape, but clearly not a placement. */
+.ghost.blocked {
+  fill: #6b7280;
+  stroke: #9aa3b2;
+  fill-opacity: 0.22;
+  stroke-dasharray: 3 4;
+}
+
+/* --- orientation readout --------------------------------------------------- */
+
+.board-wrap { position: relative; }
+
+.hud {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+  background: rgba(28, 31, 37, 0.92);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  backdrop-filter: blur(3px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.hud-tile { width: 58px; height: 58px; display: block; }
+
+.hud-tile-shape {
+  stroke: #0d0f12;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.hud-tile-shape.p0 { fill: var(--p0); }
+.hud-tile-shape.p1 { fill: var(--p1); }
+.hud-tile-shape.reflected.p0 { fill: var(--p0-soft); stroke: var(--p0); stroke-width: 2.4; }
+.hud-tile-shape.reflected.p1 { fill: var(--p1-soft); stroke: var(--p1); stroke-width: 2.4; }
+
+.hud-meta { font-size: 12px; line-height: 1.35; }
+.hud-hand { font-weight: 600; color: var(--ink); }
+.hud[data-hand="left"] .hud-hand { color: #f0c987; }
+.hud-rot { color: var(--muted); font-variant-numeric: tabular-nums; }
+.hud-keys { color: #6b7280; font-size: 11px; margin-top: 2px; }
+.hud-keys kbd { margin-left: 0; }
+
+@media (max-width: 560px) {
+  .hud { top: 8px; right: 8px; padding: 6px 8px; gap: 7px; }
+  .hud-tile { width: 42px; height: 42px; }
+  .hud-keys { display: none; }
+}
 
 .message {
   min-height: 1.4em;
