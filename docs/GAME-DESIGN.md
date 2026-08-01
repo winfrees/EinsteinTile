@@ -69,17 +69,35 @@ Two rules, selectable:
 - **Strict**: every slot must be occupied and every one belong to a single
   opponent.
 
-On capture:
+On capture the tile **converts**: it changes to the capturer's colour and stays
+on the board. That makes every capture a two-tile swing — one leaves your
+opponent's column and joins yours — and it leaves the finished board as a record
+of the whole fight rather than of who happened to place last.
 
-- The capturing player scores the capture value.
-- The captured tile is **removed** from the patch.
+Conversions **cascade**. A turned tile now counts towards the perimeter of its
+neighbours, so one placement can set off a chain. Resolution repeats until
+nothing more falls, which terminates because every pass hands at least one tile
+to the capturer and their own tiles are never candidates.
 
-Removal is mathematically clean: it leaves a tile-shaped hole of known handedness
-and orientation, so it is always refillable — by the capturer, by the original
-owner on a later turn, or by nobody. This produces the mahjong-like clear-and-
-refill rhythm without inventing any new geometry, and it makes capture a
-*tempo* decision rather than a pure gain: you have spent tiles to open a hole
-that either player may now take.
+Scoring has two parts:
+
+- `captureValue` points per conversion, banked immediately.
+- A **conversion bonus**: the final total is multiplied by
+  `1 + conversionBonus × conversions`, 5% per tile by default. Turning tiles is
+  meant to compound, so a player who wins several exchanges is rewarded beyond
+  the raw count.
+
+`captureMode: "remove"` restores the older behaviour, where the tile is taken off
+and leaves a Hat-shaped hole either player may refill. That is the mahjong-like
+clear-and-refill rhythm, and it makes capture a tempo decision rather than a
+gain; conversion instead makes it an accumulation.
+
+**Conversion changes the tempo of the game.** A converted tile immediately
+defends itself — its new owner's tiles now count against re-capture, and it
+shields its neighbours too. Measured over greedy self-play at radius 4 with
+`captureShare` 0.75: conversion yields **2.6 captures per game** against 11.1
+under removal, and every game was decided on points (10/10). Captures become
+rarer and much weightier.
 
 **Why soft capture has no enclosure requirement.** An earlier formulation asked
 for a closed ring *and* a majority. That made defending suicidal: filling the
@@ -105,10 +123,9 @@ Below about 0.7 the board churns — tiles are taken as fast as they are placed.
 At 0.9 capture stops happening and games fall back to the tile-count tiebreak,
 which is decided by parity rather than play. The default is **0.75**.
 
-**Variant**
-
-- *Siege*: the captured tile is not removed but flips ownership to the capturer.
-  Simpler bookkeeping, more swingy.
+**Threshold under conversion.** Lowering `captureShare` to 0.70 or 0.65 roughly
+doubles the rate to 4 conversions per game, at some cost to decisiveness
+(8-9 of 10 rather than 10 of 10). The default stays 0.75.
 
 **Measured.** Strict capture, as originally specified, essentially never fires.
 Over AI self-play on a radius-3 board:

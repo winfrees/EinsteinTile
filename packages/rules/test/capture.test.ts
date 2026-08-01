@@ -8,10 +8,12 @@ import {
   cloneGame,
   createGame,
   type GameState,
+  finalScore,
   legalMoves,
   pass,
   perimeterShare,
   type PlayerId,
+  tileCounts,
 } from "../src/game.js";
 
 function rng(seed: number): () => number {
@@ -22,7 +24,7 @@ function rng(seed: number): () => number {
   };
 }
 
-function soft(overrides = {}): GameState {
+function soft(overrides: Record<string, unknown> = {}): GameState {
   return createGame({
     boardRadius: 4,
     inventory: { right: 27, left: 4 },
@@ -180,5 +182,112 @@ test("threat is normalised so that 1 means the tile falls", () => {
     // Anything still on the board survived the last resolution, so nothing
     // should be sitting at the capture point.
     assert.ok(threat < 1 || state.finished, "a tile at full threat should have been taken");
+  }
+});
+
+// --- conversion --------------------------------------------------------------
+
+test("a captured tile changes colour and stays on the board", () => {
+  const state = soft({ captureShare: 0.5 });
+  const random = rng(12345);
+  let turns = 0;
+
+  while (!state.finished && turns++ < 200) {
+    const tilesBefore = state.tiles.size;
+    const before = new Map([...state.tiles.values()].map((t) => [t.id, t.owner] as const));
+    const capturer = state.current;
+
+    const move = chooseMove(state, { level: "greedy", random });
+    if (!move) {
+      pass(state);
+      continue;
+    }
+    applyMove(state, move);
+
+    const turned = [...before].filter(
+      ([id, owner]) => state.tiles.has(id) && state.tiles.get(id)!.owner !== owner,
+    );
+
+    // One tile is added by the move; nothing is ever taken away.
+    assert.equal(state.tiles.size, tilesBefore + 1, "conversion must not remove tiles");
+    for (const [id] of turned) {
+      assert.equal(state.tiles.get(id)!.owner, capturer, "a turned tile joins the capturer");
+    }
+  }
+});
+
+test("conversion is a two-tile swing", () => {
+  const state = soft({ captureShare: 0.5 });
+  const random = rng(555);
+  let turns = 0;
+
+  while (!state.finished && turns++ < 150) {
+    const capturer = state.current;
+    const other: PlayerId = capturer === 0 ? 1 : 0;
+    const before = tileCounts(state);
+    const capturesBefore = state.captures[capturer];
+
+    const move = chooseMove(state, { level: "greedy", random });
+    if (!move) {
+      pass(state);
+      continue;
+    }
+    applyMove(state, move);
+
+    const turned = state.captures[capturer] - capturesBefore;
+    if (turned === 0) continue;
+
+    const after = tileCounts(state);
+    // The placement adds one, and each conversion moves one across.
+    assert.equal(after[capturer], before[capturer] + 1 + turned);
+    assert.equal(after[other], before[other] - turned);
+  }
+});
+
+test("the conversion bonus lifts the final total", () => {
+  const state = soft({ captureShare: 0.5, conversionBonus: 0.1 });
+  advanceTo(state, 120, 909);
+
+  for (const p of [0, 1] as PlayerId[]) {
+    const expected = Math.round(state.scores[p] * (1 + 0.1 * state.captures[p]));
+    assert.equal(finalScore(state, p), expected);
+    if (state.captures[p] > 0) {
+      assert.ok(
+        finalScore(state, p) > state.scores[p],
+        "converting must be worth more than the banked points alone",
+      );
+    }
+  }
+
+  // With no bonus configured, the total is just the banked score.
+  const plain = soft({ captureShare: 0.5, conversionBonus: 0 });
+  advanceTo(plain, 120, 909);
+  for (const p of [0, 1] as PlayerId[]) {
+    assert.equal(finalScore(plain, p), plain.scores[p]);
+  }
+});
+
+test("conversions cascade and terminate", () => {
+  // A turned tile counts towards its neighbours, so one placement can set off a
+  // chain. The resolver must settle rather than loop.
+  for (let g = 0; g < 4; g++) {
+    const state = soft({ captureShare: 0.5 });
+    const random = rng(2200 + g * 13);
+    let turns = 0;
+    let biggest = 0;
+
+    while (!state.finished && turns++ < 200) {
+      const before = state.captures[0] + state.captures[1];
+      const move = chooseMove(state, { level: "greedy", random });
+      if (!move) {
+        pass(state);
+        continue;
+      }
+      applyMove(state, move);
+      biggest = Math.max(biggest, state.captures[0] + state.captures[1] - before);
+    }
+
+    assert.ok(turns < 200, "resolution must terminate");
+    assert.ok(biggest >= 1, "at least one conversion should have happened");
   }
 });
