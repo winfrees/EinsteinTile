@@ -154,16 +154,39 @@ and the same is true of the **packaged** binary running from its asar. Only the
 Windows-specific targets (NSIS, portable, `.ico` embedding) are unverified
 outside CI, which is inherent to cross-building.
 
-## Phase 5 — AI and balance
+## Phase 5 — AI and balance — **done for the opponent, partly for balance**
 
-Heuristic opponent, then MCTS over the exact hashable state. Self-play harness
-sweeping `n`, `k`, target order, legality tier, and capture value; report win
-rates, game length, first-player advantage, and how often each objective decides
-the game.
+`packages/ai` holds three strengths over one evaluation: `random`, `greedy`
+(best position after one move) and `search` (shallow width-limited minimax).
+`tools/ai-arena.ts` plays them against each other and reports win rates and
+per-move cost.
 
-**Deliverable:** tuned default parameters, backed by data, plus a beatable-but-
-respectable opponent. This is where the design questions in GAME-DESIGN §8 get
-answered.
+Measured, 16 games per matchup, radius 4, soft capture, seats alternating:
+
+| matchup | win rate | cost |
+| --- | --- | --- |
+| greedy vs random | 75% | 10 ms/move |
+| search vs random | 63% | 64 ms/move |
+| **search vs greedy** | **19%** (3-4, 9 draws) | 83 ms/move |
+
+**Search is not currently stronger than greedy.** Deeper lookahead over a weak
+evaluation amplifies its errors rather than correcting them, and minimising the
+worst reply makes it passive in a game where most positions are quiet. The app
+therefore defaults to greedy; `search` is offered as "deep" but is honestly the
+weaker setting until the evaluation earns it. Tuning the weights — or replacing
+the minimax with MCTS, which does not lean so hard on the evaluation being
+right — is the next piece of work here.
+
+Two findings worth carrying forward:
+
+- **Performance came from the engine, not the search.** `applyMove` re-derived
+  every legal move to validate, so search paid a full move generation per node.
+  Making validation optional cut a move from 1447 ms to 51 ms, a factor of 28.
+- **Strict capture is a dead rule.** See GAME-DESIGN §4 — 0.00 captures per game.
+  This is the answer to open question 1, and it is a design answer, not a bug.
+
+Still open: sweeping `n` and `k`, first-player advantage, and whether a pie rule
+is needed.
 
 ## Phase 6 — Spectre support
 

@@ -11,9 +11,11 @@ import { HAT_ORIENTATIONS } from "../../../packages/geometry/src/hat.js";
 import { type Cell, cellVertices } from "../../../packages/geometry/src/kite.js";
 import { type Pt, toCartesian } from "../../../packages/geometry/src/point.js";
 import { outline } from "../../../packages/geometry/src/polykite.js";
+import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
 import {
   applyMove,
   boardCells,
+  cloneGame,
   createGame,
   DEFAULT_INVENTORY,
   encirclement,
@@ -34,7 +36,13 @@ let orientation = 0;
 let hover: Move | null = null;
 let cursor: { x: number; y: number } | null = null;
 let history: GameState[] = [];
-let boardRadius = 3;
+let boardRadius = 4;
+
+/** Teal is the seat the computer plays; null means two humans. */
+const AI_SEAT: PlayerId = 1;
+let aiLevel: Level | null = "greedy";
+let aiThinking = false;
+let captureRule: "strict" | "soft" = "soft";
 
 const svg = document.getElementById("board") as unknown as SVGSVGElement;
 const gridLayer = document.getElementById("grid") as unknown as SVGGElement;
@@ -119,7 +127,10 @@ function configFromUrl(): { right: number; left: number } | null {
 
 function newGame(): void {
   const inventory = configFromUrl();
-  state = createGame(inventory ? { boardRadius, inventory } : { boardRadius });
+  state = createGame(
+    inventory ? { boardRadius, inventory, captureRule } : { boardRadius, captureRule },
+  );
+  aiThinking = false;
   history = [];
   orientation = 0;
   hover = null;
@@ -128,17 +139,29 @@ function newGame(): void {
   render();
 }
 
-function snapshot(g: GameState): GameState {
-  return {
-    ...g,
-    board: new Map(g.board),
-    tiles: new Map([...g.tiles].map(([k, v]) => [k, { ...v, cells: [...v.cells] }])),
-    inventories: [{ ...g.inventories[0] }, { ...g.inventories[1] }],
-    scores: [...g.scores] as [number, number],
-    captures: [...g.captures] as [number, number],
-    history: [...g.history],
-  };
+/**
+ * The computer takes its turn on a timer rather than inline, so the player sees
+ * their own move land before the reply arrives.
+ */
+function scheduleAi(): void {
+  if (aiLevel === null || aiThinking) return;
+  if (state.finished || state.current !== AI_SEAT) return;
+
+  aiThinking = true;
+  renderStatus();
+
+  window.setTimeout(() => {
+    const move = chooseMove(state, { level: aiLevel ?? "greedy" });
+    if (move) applyMove(state, move);
+    else pass(state);
+    aiThinking = false;
+    hover = null;
+    render();
+  }, 280);
 }
+
+const humanToMove = (): boolean =>
+  !aiThinking && (aiLevel === null || state.current !== AI_SEAT);
 
 function drawGrid(): void {
   const cells = [...boardCells(boardRadius)];
@@ -265,7 +288,7 @@ function onHover(cell: Cell): void {
 
 /** Places whatever is currently previewed, so what you see is what you get. */
 function onClick(): void {
-  if (state.finished) return;
+  if (state.finished || !humanToMove()) return;
   if (!hover) {
     const inOrientation = movesInOrientation();
     flashMessage(
@@ -276,7 +299,7 @@ function onClick(): void {
     );
     return;
   }
-  history.push(snapshot(state));
+  history.push(cloneGame(state));
   applyMove(state, hover);
   hover = null;
   render();
@@ -345,10 +368,14 @@ function refreshPreview(): void {
 }
 
 function undo(): void {
+  if (aiThinking) return;
+  // Every stored position is one where the human was to move, so a single pop
+  // already steps back over the computer's reply.
   const prev = history.pop();
   if (!prev) return;
   state = prev;
   hover = null;
+  aiThinking = false;
   render();
 }
 
@@ -392,6 +419,7 @@ function ensurePlayableOrientation(): void {
 
 function render(): void {
   invalidateMoves();
+  scheduleAi();
   ensurePlayableOrientation();
   hover = nearestMove();
   renderTiles();
@@ -482,7 +510,14 @@ function renderStatus(): void {
   const w = winner(state);
   const hand = handOf(orientation);
 
-  text("turn", state.finished ? "Game over" : `${PLAYER_NAMES[state.current]} to place`);
+  text(
+    "turn",
+    state.finished
+      ? "Game over"
+      : aiThinking
+        ? `${PLAYER_NAMES[AI_SEAT]} is thinking…`
+        : `${PLAYER_NAMES[state.current]} to place`,
+  );
   text(
     "result",
     state.finished
@@ -557,14 +592,25 @@ document.getElementById("undo")?.addEventListener("click", undo);
 document.getElementById("rotate")?.addEventListener("click", () => cycleRotation(1));
 document.getElementById("flip")?.addEventListener("click", toggleHand);
 document.getElementById("pass")?.addEventListener("click", () => {
-  if (state.finished) return;
-  history.push(snapshot(state));
+  if (state.finished || !humanToMove()) return;
+  history.push(cloneGame(state));
   pass(state);
   render();
 });
 
 document.getElementById("radius")?.addEventListener("change", (e) => {
   boardRadius = Number((e.target as HTMLSelectElement).value);
+  newGame();
+});
+
+document.getElementById("opponent")?.addEventListener("change", (e) => {
+  const value = (e.target as HTMLSelectElement).value;
+  aiLevel = value === "human" ? null : (value as Level);
+  render();
+});
+
+document.getElementById("rule")?.addEventListener("change", (e) => {
+  captureRule = (e.target as HTMLSelectElement).value as "strict" | "soft";
   newGame();
 });
 
