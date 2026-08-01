@@ -64,8 +64,8 @@
             <select id="opponent">
               <option value="human">human</option>
               <option value="random">AI · easy</option>
-              <option value="greedy" selected>AI · normal</option>
-              <option value="search">AI · deep</option>
+              <option value="greedy">AI · normal</option>
+              <option value="search" selected>AI · deep</option>
             </select>
           </label>
           <label class="radius">
@@ -114,10 +114,14 @@
             tile is removed, leaving a Hat-shaped hole either player can refill.
           </p>
           <p>
-            Under <em>soft</em> capture you need a majority of the surrounding
-            tiles. Under <em>strict</em> every one must be yours, which measured
-            self-play shows almost never happens: 91% of tiles end up touching a
-            friendly tile, and that alone makes them permanently safe.
+            Under <em>soft</em> capture you need three quarters of a tile's
+            perimeter. Only your edges count towards it — the defender's own
+            tiles, empty space and the board wall all count against you, so
+            reinforcing your own threatened tile always helps and can never
+            hand it over. Under <em>strict</em> every neighbour must be yours,
+            which measured self-play shows almost never happens: 91% of tiles
+            end up touching a friendly tile, and that alone makes them
+            permanently safe.
           </p>
           <p>
             Your tile follows the cursor at all times, snapping to the nearest
