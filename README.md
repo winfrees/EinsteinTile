@@ -35,7 +35,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 41 tests, including a full re-derivation of the Hat
+npm test             # 51 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
@@ -121,6 +121,7 @@ uses a single handedness. Exactly one candidate survives, and
 | 3 — Rules engine | done for Tier-1 legality and Objective 1 |
 | 4 — Playable web app | done — hot-seat, verified in-browser |
 | 5 — AI opponent | done — three strengths, benchmarked |
+| 5b — Sandbox and simulation | done — batches, statistics, export |
 | 6-9 — Spectre, hardware | not started |
 | Windows packaging | done — CI workflow, Electron shell, generated icon |
 
@@ -134,6 +135,40 @@ radius 4 with soft capture, *deep* beats *normal* 75% of the time and *easy*
 ```sh
 npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
 ```
+
+## Sandbox and simulation
+
+Two AIs can play each other, both to watch and to gather data.
+
+**In the app**: set both seats to an AI to watch a game play itself, with a
+speed control. The *Sandbox* panel runs headless batches — pick the two levels,
+the number of games and any rule settings, and it reports win rates with a
+standard error, conversions, placements, score margins, lead changes and left-
+tile usage. Results export as JSON, per-game CSV, or per-ply CSV.
+
+**On the command line**, the same simulation package:
+
+```sh
+npm run simulate -- --games 40 --a search --b greedy --radius 4
+npm run simulate -- --sweep share=0.65,0.7,0.75,0.8 --games 30
+npm run simulate -- --sweep mode=convert,remove --games 30 --out runs/
+npm run simulate -- --games 20 --moves --out runs/     # keep per-ply data
+```
+
+A sweep varies one setting and prints the runs side by side, which is the shape
+most balance questions take:
+
+```
+captureShare   win A   ± s.e.   conv  placed  margin  leads   on pts
+0.65           50.0%    15.8%    4.0    31.0    29.8    0.0     8/10
+0.75           37.5%    17.1%    2.0    30.9     9.0    0.0     6/10
+0.85           44.4%    16.6%    1.0    31.7    11.0    0.0     7/10
+```
+
+Every run is reproducible: a game is fully determined by its setup and seed, so
+a surprising result can be replayed. `--out` writes JSON, CSV and the text
+report; the standard error is printed because at 20 games a 60% win rate is not
+evidence of much.
 
 ## A note on capture
 
@@ -166,6 +201,7 @@ packages/geometry   exact kite-grid arithmetic, polyforms, the Hat
 packages/tiling     placement enumeration, backtracking packer
 packages/rules      game state, legality, capture, scoring
 packages/ai         evaluation and the computer opponent
+packages/sim        simulation harness, statistics, export
 apps/web            hot-seat UI (SVG, no framework, no bundler)
 apps/desktop        Electron shell for the Windows build (separate install)
 tools/              derivation scripts, icon generator, static server

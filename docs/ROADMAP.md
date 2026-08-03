@@ -187,8 +187,31 @@ Two findings worth carrying forward:
 - **Strict capture is a dead rule.** See GAME-DESIGN §4 — 0.00 captures per game.
   This is the answer to open question 1, and it is a design answer, not a bug.
 
+### Sandbox — **done**
+
+`packages/sim` runs AI-versus-AI games and records them; `tools/simulate.ts` and
+the in-app Sandbox panel are two front-ends onto the same code, so a result from
+one is the same computation as a result from the other.
+
+Recorded per game: winner (by contestant *and* by seat, so first-player
+advantage is visible), final and base scores, tiles held, conversions,
+placements, passes, turns, reflected tiles spent, turn of the first conversion,
+largest cascade, lead changes, and duration. Per ply, on request: the move, the
+hand, conversions it caused, running scores and holdings, the highest live
+threat, and how long the AI took to choose.
+
+Reported with mean, median, range and standard deviation, plus a **standard
+error on the win rate** — the sandbox exists to decide whether a rule change did
+anything, and at 20 games a 60% win rate is not evidence of much. `--sweep`
+varies one setting and prints the runs side by side. Export is JSON, per-game
+CSV, or per-ply CSV.
+
+Games are fully determined by setup plus seed, so anything surprising can be
+replayed. In the browser, batches run in short slices on a timer, which keeps
+the page responsive and makes the run cancellable.
+
 Still open: sweeping `n` and `k`, first-player advantage, and whether a pie rule
-is needed.
+is needed — the harness to answer them now exists.
 
 ## Phase 6 — Spectre support
 

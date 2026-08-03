@@ -12,6 +12,7 @@ import { type Cell, cellVertices } from "../../../packages/geometry/src/kite.js"
 import { type Pt, toCartesian } from "../../../packages/geometry/src/point.js";
 import { outline } from "../../../packages/geometry/src/polykite.js";
 import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
+import { initSandbox } from "./sandbox.js";
 import {
   applyMove,
   boardCells,
@@ -41,10 +42,11 @@ let cursor: { x: number; y: number } | null = null;
 let history: GameState[] = [];
 let boardRadius = 4;
 
-/** Teal is the seat the computer plays; null means two humans. */
-const AI_SEAT: PlayerId = 1;
-let aiLevel: Level | null = "search";
+/** Level playing each seat; null means a human holds it. */
+const aiLevels: [Level | null, Level | null] = [null, "search"];
 let aiThinking = false;
+/** Pause between computer moves, so a machine-versus-machine game is watchable. */
+let aiDelayMs = 280;
 let captureRule: "strict" | "soft" = "soft";
 /** Overridable from the query string; see configFromUrl. */
 let captureShare = DEFAULT_CONFIG.captureShare;
@@ -154,24 +156,30 @@ function newGame(): void {
  * their own move land before the reply arrives.
  */
 function scheduleAi(): void {
-  if (aiLevel === null || aiThinking) return;
-  if (state.finished || state.current !== AI_SEAT) return;
+  if (aiThinking || state.finished) return;
+  const level = aiLevels[state.current];
+  if (level === null) return;
 
   aiThinking = true;
   renderStatus();
 
   window.setTimeout(() => {
-    const move = chooseMove(state, { level: aiLevel ?? "greedy" });
+    // The seat may have been handed back to a human while we waited.
+    if (aiLevels[state.current] === null || state.finished) {
+      aiThinking = false;
+      render();
+      return;
+    }
+    const move = chooseMove(state, { level });
     if (move) applyMove(state, move);
     else pass(state);
     aiThinking = false;
     hover = null;
     render();
-  }, 280);
+  }, aiDelayMs);
 }
 
-const humanToMove = (): boolean =>
-  !aiThinking && (aiLevel === null || state.current !== AI_SEAT);
+const humanToMove = (): boolean => !aiThinking && aiLevels[state.current] === null;
 
 function drawGrid(): void {
   const cells = [...boardCells(boardRadius)];
@@ -366,8 +374,8 @@ function refreshPreview(): void {
 
 function undo(): void {
   if (aiThinking) return;
-  // Every stored position is one where the human was to move, so a single pop
-  // already steps back over the computer's reply.
+  // Stored positions are ones a human was to move in, so a single pop already
+  // steps back over the computer's reply.
   const prev = history.pop();
   if (!prev) return;
   state = prev;
@@ -536,7 +544,7 @@ function renderStatus(): void {
     state.finished
       ? "Game over"
       : aiThinking
-        ? `${PLAYER_NAMES[AI_SEAT]} is thinking…`
+        ? `${PLAYER_NAMES[state.current]} is thinking…`
         : `${PLAYER_NAMES[state.current]} to place`,
   );
   text(
@@ -628,10 +636,16 @@ document.getElementById("radius")?.addEventListener("change", (e) => {
   newGame();
 });
 
-document.getElementById("opponent")?.addEventListener("change", (e) => {
-  const value = (e.target as HTMLSelectElement).value;
-  aiLevel = value === "human" ? null : (value as Level);
-  render();
+for (const seat of [0, 1] as PlayerId[]) {
+  document.getElementById(`player-${seat}`)?.addEventListener("change", (e) => {
+    const value = (e.target as HTMLSelectElement).value;
+    aiLevels[seat] = value === "human" ? null : (value as Level);
+    render();
+  });
+}
+
+document.getElementById("speed")?.addEventListener("change", (e) => {
+  aiDelayMs = Number((e.target as HTMLSelectElement).value);
 });
 
 document.getElementById("rule")?.addEventListener("change", (e) => {
@@ -662,5 +676,7 @@ svg.addEventListener("pointerleave", () => {
 
 // Twelve orientations, and the UI never lets you pick a thirteenth.
 console.assert(HAT_ORIENTATIONS.length === 12, "expected 12 orientations");
+
+initSandbox();
 
 newGame();

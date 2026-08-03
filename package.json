@@ -11,7 +11,9 @@
     "serve": "npm run build && node tools/serve.js",
     "icon": "npm run build && node tools/make-icon.js",
     "stage:desktop": "npm run build && node tools/stage-desktop.js",
-    "dist:win": "npm run icon && node tools/stage-desktop.js && npm --prefix apps/desktop install --no-audit --no-fund && npm --prefix apps/desktop run dist:win"
+    "dist:win": "npm run icon && node tools/stage-desktop.js && npm --prefix apps/desktop install --no-audit --no-fund && npm --prefix apps/desktop run dist:win",
+    "simulate": "npm run build && node build/tools/simulate.js",
+    "arena": "npm run build && node build/tools/ai-arena.js"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",
