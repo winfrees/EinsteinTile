@@ -170,3 +170,31 @@ test("a mirror match is close to even, and a stronger player is not", () => {
     "greedy should not lose to random",
   );
 });
+
+test("every level runs through the harness, including search", () => {
+  // A PlayerSetup omitting width/replyWidth used to build an options object
+  // carrying `width: undefined`, which overwrote the AI's default and left the
+  // search with no candidates at all. The sandbox's default matchup is deep vs
+  // normal, so this crashed the first game of the default batch.
+  for (const level of ["random", "greedy", "search"] as const) {
+    const record = runGame(
+      setup({ players: [{ label: "A", level }, { label: "B", level }] }),
+      0,
+    );
+    assert.ok(record.turns > 0, `${level} produced no turns`);
+    assert.ok(record.placements > 0, `${level} placed nothing`);
+  }
+});
+
+test("explicit widths are honoured and narrow ones still play", () => {
+  const record = runGame(
+    setup({
+      players: [
+        { label: "A", level: "search", width: 2, replyWidth: 1 },
+        { label: "B", level: "search" },
+      ],
+    }),
+    0,
+  );
+  assert.ok(record.turns > 0);
+});

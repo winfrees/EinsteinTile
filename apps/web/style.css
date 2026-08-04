@@ -260,7 +260,67 @@ details p { margin: 8px 0; }
 .sim-grid input[type="checkbox"] { width: auto; }
 
 .sim-actions { align-items: center; }
-.sim-status { font-size: 12px; color: var(--muted); }
+
+/* Progress has to be readable at a glance while a long batch runs, so it gets
+   a bar, a count, a clock and a running tally rather than one line of text. */
+.sim-progress {
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #171a1f;
+}
+
+.sim-bar-row { display: flex; align-items: center; gap: 8px; }
+
+.sim-bar {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: #262b33;
+  overflow: hidden;
+}
+.sim-bar-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 4px;
+  background: var(--p1);
+  transition: width 0.2s ease-out;
+}
+.sim-bar[data-state="done"] .sim-bar-fill { background: #4fae6b; }
+.sim-bar[data-state="error"] .sim-bar-fill { background: var(--warn); width: 100%; }
+
+/* While running, the fill breathes so a long game does not look like a stall. */
+.sim-bar[data-state="running"] .sim-bar-fill { animation: sim-pulse 1.4s ease-in-out infinite; }
+@keyframes sim-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+
+.sim-percent {
+  font: 11px ui-monospace, monospace;
+  color: var(--muted);
+  min-width: 34px;
+  text-align: right;
+}
+
+.sim-count {
+  margin-top: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.sim-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sim-meta:empty { display: none; }
+.sim-last { color: #6b7280; }
+
+.sim-progress[data-error="true"] { border-color: var(--warn); }
+.sim-progress[data-error="true"] .sim-count,
+.sim-progress[data-error="true"] .sim-meta { color: var(--warn); }
 
 button:disabled {
   opacity: 0.45;

@@ -1,25 +1,56 @@
 /**
  * The in-app sandbox: run AI-versus-AI batches and get data back.
  *
- * Same simulation package the CLI uses, so a result obtained here and one
- * obtained from `tools/simulate.ts` are the same computation. Games run in
- * short slices on a timer rather than in one blocking loop, because a batch of
- * search-level games takes tens of seconds and the page has to stay alive —
- * and because a run you cannot cancel is a run you will not start.
+ * Same simulation package the CLI uses, so a result obtained here and one from
+ * `tools/simulate.ts` are the same computation.
+ *
+ * Batches run in a worker. A deep-versus-normal game takes close to four
+ * seconds of solid computation, so running on the main thread froze the page
+ * for the duration of each game — progress crawled forward once every few
+ * seconds and the tab looked hung. Off-thread, the page stays fluid, every
+ * finished game reports immediately, and cancelling is instant because the
+ * worker can simply be terminated: the records already posted are safe on this
+ * side.
  */
 
 import type { Level } from "../../../packages/ai/src/player.js";
 import { DEFAULT_CONFIG } from "../../../packages/rules/src/game.js";
-import { formatReport, summarize, toCsv, toJson, toMoveCsv } from "../../../packages/sim/src/report.js";
+import {
+  formatReport,
+  summarize,
+  toCsv,
+  toJson,
+  toMoveCsv,
+} from "../../../packages/sim/src/report.js";
 import { DEFAULT_SETUP, runGame } from "../../../packages/sim/src/runner.js";
 import type { GameRecord, SimResult, SimSetup } from "../../../packages/sim/src/types.js";
 
-/** Each slice runs whole games until this budget is spent, then yields. */
-const SLICE_MS = 70;
+interface WorkerProgress {
+  type: "progress";
+  done: number;
+  total: number;
+  record: GameRecord;
+}
+interface WorkerDone {
+  type: "done";
+}
+interface WorkerFailure {
+  type: "error";
+  game: number;
+  message: string;
+  stack?: string;
+}
+type WorkerMessage = WorkerProgress | WorkerDone | WorkerFailure;
 
-let cancelled = false;
+let worker: Worker | null = null;
 let running = false;
+let records: GameRecord[] = [];
+let activeSetup: SimSetup | null = null;
+let startedAtMs = 0;
+let startedAtIso = "";
 let latest: SimResult | null = null;
+let lastReportAt = 0;
+let ticker: number | null = null;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 const value = (id: string, fallback: string): string => $<HTMLInputElement>(id)?.value ?? fallback;
@@ -52,97 +83,263 @@ function readSetup(): SimSetup {
   };
 }
 
-function setStatus(text: string): void {
-  const el = $("sim-status");
-  if (el) el.textContent = text;
+// --- progress display --------------------------------------------------------
+
+const text = (id: string, s: string) => {
+  const el = $(id);
+  if (el) el.textContent = s;
+};
+
+/** m:ss, which is the right resolution for runs measured in minutes. */
+function clock(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function setBar(done: number, total: number, state: "idle" | "running" | "done" | "error"): void {
+  const fill = $("sim-bar-fill");
+  const bar = $("sim-bar");
+  const fraction = total === 0 ? 0 : done / total;
+  if (fill) fill.style.width = `${(fraction * 100).toFixed(1)}%`;
+  if (bar) {
+    bar.dataset.state = state;
+    bar.setAttribute("aria-valuenow", String(done));
+    bar.setAttribute("aria-valuemax", String(total));
+  }
+  text("sim-percent", total === 0 ? "" : `${Math.round(fraction * 100)}%`);
+}
+
+function renderProgress(): void {
+  if (!activeSetup) return;
+  const done = records.length;
+  const total = activeSetup.games;
+  const elapsed = performance.now() - startedAtMs;
+
+  text("sim-count", `${done} / ${total} games`);
+
+  // An estimate is only worth showing once a game has actually finished; before
+  // that the per-game cost is unknown and any number would be invented.
+  if (done === 0) {
+    text("sim-time", `${clock(elapsed)} elapsed · estimating…`);
+  } else {
+    const perGame = elapsed / done;
+    const left = perGame * (total - done);
+    text(
+      "sim-time",
+      `${clock(elapsed)} elapsed · ${
+        done === total ? `${(perGame / 1000).toFixed(1)}s per game` : `~${clock(left)} left`
+      }`,
+    );
+  }
+
+  const s = summarize(records);
+  const a = activeSetup.players[0].label;
+  const b = activeSetup.players[1].label;
+  text(
+    "sim-tally",
+    done === 0 ? "" : `${a} ${s.wins.A} — ${s.wins.B} ${b} · ${s.wins.draw} drawn`,
+  );
+
+  const last = records[records.length - 1];
+  text(
+    "sim-last",
+    last
+      ? `game ${last.index + 1}: ${
+          last.winnerLabel === "draw" ? "drawn" : `${last.winnerLabel} won`
+        }, ${last.conversions[0] + last.conversions[1]} converted, ${last.placements} placed`
+      : "",
+  );
+
+  setBar(done, total, running ? "running" : "done");
+}
+
+/**
+ * Games finish seconds apart, so redrawing only on completion leaves the clock
+ * frozen through the whole of a slow game — which reads as a stall. A light
+ * tick keeps elapsed time and the estimate moving between results.
+ */
+function startTicker(): void {
+  stopTicker();
+  ticker = window.setInterval(renderProgress, 250);
+}
+
+function stopTicker(): void {
+  if (ticker !== null) {
+    window.clearInterval(ticker);
+    ticker = null;
+  }
 }
 
 function setRunning(on: boolean): void {
   running = on;
+  if (on) startTicker();
+  else stopTicker();
   const run = $<HTMLButtonElement>("sim-run");
   const stop = $<HTMLButtonElement>("sim-cancel");
   if (run) run.disabled = on;
   if (stop) stop.disabled = !on;
+  const panel = $("sim-progress");
+  if (panel) panel.dataset.active = on ? "true" : "false";
 }
 
 function enableDownloads(on: boolean): void {
-  for (const id of ["sim-json", "sim-csv", "sim-moves-csv"]) {
+  for (const id of ["sim-json", "sim-csv"]) {
     const el = $<HTMLButtonElement>(id);
     if (el) el.disabled = !on;
   }
   const moves = $<HTMLButtonElement>("sim-moves-csv");
-  if (moves && on) moves.disabled = !(latest?.setup.collectMoves ?? false);
+  if (moves) moves.disabled = !on || !(latest?.setup.collectMoves ?? false);
 }
 
-/** Run a batch without freezing the page. */
+function showError(message: string, game: number): void {
+  setBar(records.length, activeSetup?.games ?? 0, "error");
+  text("sim-count", `failed on game ${game + 1}`);
+  text("sim-time", message);
+  text("sim-last", "");
+  const el = $("sim-progress");
+  if (el) el.dataset.error = "true";
+}
+
+// --- running -----------------------------------------------------------------
+
+function buildResult(setup: SimSetup): SimResult {
+  return {
+    setup,
+    config: { ...DEFAULT_CONFIG, ...setup.config },
+    records,
+    startedAt: startedAtIso,
+    durationMs: performance.now() - startedAtMs,
+  };
+}
+
+function onGame(record: GameRecord): void {
+  records.push(record);
+  renderProgress();
+
+  // Refresh the full report as results arrive, but not on every game — it is
+  // recomputed from scratch and a 500-game run would spend real time on it.
+  const now = performance.now();
+  if (now - lastReportAt > 600) {
+    lastReportAt = now;
+    if (activeSetup) {
+      const report = $("sim-report");
+      if (report) report.textContent = formatReport(buildResult(activeSetup));
+    }
+  }
+}
+
+function finish(reason: "done" | "stopped"): void {
+  if (!activeSetup) return;
+  latest = buildResult(activeSetup);
+  setRunning(false);
+  renderProgress();
+  setBar(records.length, activeSetup.games, "done");
+
+  const report = $("sim-report");
+  if (report) {
+    report.textContent =
+      records.length > 0 ? formatReport(latest) : "no games completed";
+  }
+  if (reason === "stopped") {
+    text("sim-count", `stopped at ${records.length} / ${activeSetup.games} games`);
+  }
+  enableDownloads(records.length > 0);
+}
+
+function teardown(): void {
+  if (worker) {
+    worker.terminate();
+    worker = null;
+  }
+}
+
 export function runBatch(): void {
   if (running) return;
 
   const setup = readSetup();
-  const records: GameRecord[] = [];
-  const startedAt = new Date().toISOString();
-  const started = performance.now();
+  records = [];
+  activeSetup = setup;
+  startedAtMs = performance.now();
+  startedAtIso = new Date().toISOString();
+  lastReportAt = 0;
+  latest = null;
 
-  cancelled = false;
+  const panel = $("sim-progress");
+  if (panel) panel.dataset.error = "false";
+
   setRunning(true);
   enableDownloads(false);
-  setStatus(`0 / ${setup.games}`);
+  setBar(0, setup.games, "running");
+  renderProgress();
 
-  let index = 0;
+  const report = $("sim-report");
+  if (report) report.textContent = "";
 
-  const slice = () => {
-    const deadline = performance.now() + SLICE_MS;
-    // Check the clock between games rather than inside one: a single game is
-    // the smallest unit that produces a usable record.
-    while (index < setup.games && !cancelled && performance.now() < deadline) {
-      records.push(runGame(setup, index));
-      index++;
-    }
+  try {
+    worker = new Worker(new URL("./sim-worker.js", import.meta.url), { type: "module" });
+  } catch {
+    worker = null;
+  }
 
-    setStatus(
-      cancelled
-        ? `stopped at ${index} / ${setup.games}`
-        : `${index} / ${setup.games}`,
-    );
-
-    if (index < setup.games && !cancelled) {
-      window.setTimeout(slice, 0);
-      return;
-    }
-
-    latest = {
-      setup,
-      config: { ...DEFAULT_CONFIG, ...setup.config },
-      records,
-      startedAt,
-      durationMs: performance.now() - started,
-    };
-    finish();
-  };
-
-  window.setTimeout(slice, 0);
-}
-
-function finish(): void {
-  setRunning(false);
-  if (!latest || latest.records.length === 0) {
-    setStatus("no games completed");
+  if (!worker) {
+    runOnMainThread(setup);
     return;
   }
 
-  const report = $("sim-report");
-  if (report) report.textContent = formatReport(latest);
+  worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
+    const message = event.data;
+    if (message.type === "progress") onGame(message.record);
+    else if (message.type === "done") {
+      teardown();
+      finish("done");
+    } else if (message.type === "error") {
+      teardown();
+      setRunning(false);
+      showError(message.message, message.game);
+      enableDownloads(records.length > 0);
+      if (records.length > 0 && activeSetup) latest = buildResult(activeSetup);
+    }
+  };
 
-  const s = summarize(latest.records);
-  setStatus(
-    `${latest.records.length} games in ${(latest.durationMs / 1000).toFixed(1)}s — ` +
-      `A ${s.wins.A}–${s.wins.B} B, ${s.wins.draw} drawn`,
-  );
-  enableDownloads(true);
+  worker.onerror = (event) => {
+    teardown();
+    setRunning(false);
+    showError(event.message || "worker failed to start", records.length);
+  };
+
+  worker.postMessage({ type: "run", setup });
 }
 
-function download(name: string, text: string, type: string): void {
-  const blob = new Blob([text], { type });
+/**
+ * Fallback for environments without module workers. Still sliced, but the
+ * caveat is real: a slow matchup will make the page stutter, because a single
+ * game cannot be interrupted.
+ */
+function runOnMainThread(setup: SimSetup): void {
+  let index = 0;
+  const step = () => {
+    if (!running) {
+      finish("stopped");
+      return;
+    }
+    try {
+      onGame(runGame(setup, index));
+      index += 1;
+    } catch (error) {
+      setRunning(false);
+      showError(error instanceof Error ? error.message : String(error), index);
+      return;
+    }
+    if (index < setup.games) window.setTimeout(step, 0);
+    else finish("done");
+  };
+  window.setTimeout(step, 0);
+}
+
+// --- export ------------------------------------------------------------------
+
+function download(name: string, body: string, type: string): void {
+  const blob = new Blob([body], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -153,15 +350,16 @@ function download(name: string, text: string, type: string): void {
   URL.revokeObjectURL(url);
 }
 
-function stamp(): string {
-  return new Date().toISOString().replace(/[:.]/g, "-");
-}
+const stamp = () => new Date().toISOString().replace(/[:.]/g, "-");
 
 export function initSandbox(): void {
   $("sim-run")?.addEventListener("click", () => runBatch());
 
   $("sim-cancel")?.addEventListener("click", () => {
-    cancelled = true;
+    if (!running) return;
+    teardown();
+    setRunning(false);
+    finish("stopped");
   });
 
   $("sim-json")?.addEventListener("click", () => {
@@ -169,9 +367,7 @@ export function initSandbox(): void {
   });
 
   $("sim-csv")?.addEventListener("click", () => {
-    if (latest) {
-      download(`einsteintile-sim-${stamp()}.csv`, toCsv(latest.records), "text/csv");
-    }
+    if (latest) download(`einsteintile-sim-${stamp()}.csv`, toCsv(latest.records), "text/csv");
   });
 
   $("sim-moves-csv")?.addEventListener("click", () => {
@@ -182,6 +378,7 @@ export function initSandbox(): void {
 
   enableDownloads(false);
   setRunning(false);
+  setBar(0, 0, "idle");
 }
 
 /** Exposed for the browser test harness. */

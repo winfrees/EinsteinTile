@@ -207,8 +207,20 @@ varies one setting and prints the runs side by side. Export is JSON, per-game
 CSV, or per-ply CSV.
 
 Games are fully determined by setup plus seed, so anything surprising can be
-replayed. In the browser, batches run in short slices on a timer, which keeps
-the page responsive and makes the run cancellable.
+replayed.
+
+**Batches run in a worker.** Slicing on the main thread was not enough: a
+deep-versus-normal game takes about 3.9 seconds of solid computation and a
+single game cannot be interrupted, so the page froze for seconds at a time and
+progress moved once per game. Off-thread, main-thread round trips stay at 2-6 ms
+while a batch runs, every finished game reports immediately, and Stop is instant
+(~100 ms) because the worker is simply terminated — records already posted are
+safe on the page's side, so a stopped run still reports and exports.
+
+Progress shows a bar, a game count, elapsed time, an estimate of time remaining,
+a live win tally and a one-line summary of the last game, with the clock ticking
+between results so a slow game does not look like a stall. Failures surface in
+the panel rather than leaving the counter frozen.
 
 Still open: sweeping `n` and `k`, first-player advantage, and whether a pie rule
 is needed — the harness to answer them now exists.

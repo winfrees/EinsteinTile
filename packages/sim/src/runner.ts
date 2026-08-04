@@ -21,7 +21,7 @@ import {
   tileCounts,
   winner,
 } from "../../rules/src/game.js";
-import type { GameRecord, MoveSample, SimResult, SimSetup } from "./types.js";
+import type { GameRecord, MoveSample, PlayerSetup, SimResult, SimSetup } from "./types.js";
 
 /** Small deterministic PRNG, so a seed pins a whole game. */
 export function rng(seed: number): () => number {
@@ -63,10 +63,13 @@ export function runGame(setup: SimSetup, index: number): GameRecord {
 
   // Seat 0 always moves first; swapping puts contestant B there.
   const seated = swapped ? [setup.players[1], setup.players[0]] : setup.players;
-  const options: [AiOptions, AiOptions] = [
-    { level: seated[0].level, width: seated[0].width, replyWidth: seated[0].replyWidth, random },
-    { level: seated[1].level, width: seated[1].width, replyWidth: seated[1].replyWidth, random },
-  ];
+  const toOptions = (p: PlayerSetup): AiOptions => ({
+    level: p.level,
+    random,
+    ...(p.width === undefined ? {} : { width: p.width }),
+    ...(p.replyWidth === undefined ? {} : { replyWidth: p.replyWidth }),
+  });
+  const options: [AiOptions, AiOptions] = [toOptions(seated[0]), toOptions(seated[1])];
 
   const state = createGame(setup.config);
   const moves: MoveSample[] = [];

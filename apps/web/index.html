@@ -162,7 +162,21 @@
           <div class="controls sim-actions">
             <button id="sim-run" type="button">Run batch</button>
             <button id="sim-cancel" type="button" disabled>Stop</button>
-            <span id="sim-status" class="sim-status">idle</span>
+          </div>
+
+          <div id="sim-progress" class="sim-progress" data-active="false" data-error="false">
+            <div class="sim-bar-row">
+              <div id="sim-bar" class="sim-bar" role="progressbar"
+                   aria-valuemin="0" aria-valuenow="0" aria-valuemax="0"
+                   aria-label="batch progress" data-state="idle">
+                <div id="sim-bar-fill" class="sim-bar-fill"></div>
+              </div>
+              <span id="sim-percent" class="sim-percent"></span>
+            </div>
+            <div id="sim-count" class="sim-count">idle</div>
+            <div id="sim-time" class="sim-meta"></div>
+            <div id="sim-tally" class="sim-meta"></div>
+            <div id="sim-last" class="sim-meta sim-last"></div>
           </div>
 
           <pre id="sim-report" class="sim-report"></pre>
