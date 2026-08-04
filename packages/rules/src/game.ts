@@ -29,6 +29,47 @@ export interface GameConfig {
   inventory: Inventory;
   /** Points awarded for capturing a tile. */
   captureValue: number;
+  /**
+   * What happens to a captured tile.
+   *
+   *   convert — it changes colour to the capturer and stays on the board, so
+   *             capture is a two-tile swing and the board records the whole
+   *             history of the fight.
+   *   remove  — it is taken off, leaving a Hat-shaped hole either player may
+   *             refill.
+   */
+  captureMode: "convert" | "remove";
+  /**
+   * Bonus applied to a player's final total, per tile they converted. At 0.05
+   * a player who turned six tiles finishes with 30% more than they scored.
+   */
+  conversionBonus: number;
+  /**
+   * How encirclement resolves. See docs/GAME-DESIGN.md section 4.
+   *
+   *   strict — every neighbour must belong to a single opponent. A tile of the
+   *            owner's own side touching it makes it permanently safe.
+   *   soft   — one opponent must hold a strict majority of the tile's boundary.
+   *            Only their edges count towards the capture; edges held by the
+   *            tile's own side, still-empty edges, and edges facing off the
+   *            board all count against it.
+   *
+   * Measured over AI self-play, strict capture never fires: 91% of tiles end up
+   * touching a friendly tile and a further 56% touch the board edge, so the
+   * strict condition is unreachable in ordinary play.
+   */
+  captureRule: "strict" | "soft";
+  /**
+   * Under soft rules, the share of a tile's perimeter an opponent must hold to
+   * take it.
+   *
+   * Swept over AI self-play at radius 4 (captures per game, share of placed
+   * tiles taken): 0.55 -> 30.8 (58%), 0.67 -> 24.0 (49%), 0.80 -> 13.8 (32%),
+   * 0.90 -> 0.4 (1%). Below about 0.7 the board churns, tiles taken as fast as
+   * they are placed; at 0.9 capture stops happening and games fall back to the
+   * tile-count tiebreak. Three quarters sits in the middle.
+   */
+  captureShare: number;
 }
 
 export interface Tile {
@@ -76,6 +117,10 @@ export const DEFAULT_CONFIG: GameConfig = {
   boardRadius: 3,
   inventory: DEFAULT_INVENTORY,
   captureValue: 10,
+  captureMode: "convert",
+  conversionBonus: 0.05,
+  captureRule: "strict",
+  captureShare: 0.75,
 };
 
 export function createGame(config: Partial<GameConfig> = {}): GameState {
@@ -175,9 +220,29 @@ export function isLegal(state: GameState, move: Move): boolean {
   );
 }
 
+export interface ApplyOptions {
+  /**
+   * Re-derive the legal moves and confirm this is one of them. On by default.
+   * Search turns it off: it plays moves straight from the generator, and
+   * re-generating them to check costs more than everything else combined.
+   */
+  validate?: boolean;
+  /**
+   * Detect a position where neither side can move. Also a move generation, and
+   * also skippable in search, which discovers exhaustion by getting no move
+   * back and passing.
+   */
+  detectStalemate?: boolean;
+}
+
 /** Apply a move, mutating and returning the state. Throws if illegal. */
-export function applyMove(state: GameState, move: Move): GameState {
-  if (!isLegal(state, move)) throw new Error("illegal move");
+export function applyMove(
+  state: GameState,
+  move: Move,
+  options: ApplyOptions = {},
+): GameState {
+  const { validate = true, detectStalemate = true } = options;
+  if (validate && !isLegal(state, move)) throw new Error("illegal move");
 
   const player = state.current;
   const hand = handOf(move.orientation);
@@ -196,7 +261,7 @@ export function applyMove(state: GameState, move: Move): GameState {
   const captured = resolveCaptures(state, player);
   state.history.push({ player, move, captured });
   state.passes = 0;
-  advance(state);
+  advance(state, detectStalemate);
   return state;
 }
 
@@ -209,9 +274,9 @@ export function pass(state: GameState): GameState {
   return state;
 }
 
-function advance(state: GameState): void {
+function advance(state: GameState, detectStalemate = true): void {
   state.current = state.current === 0 ? 1 : 0;
-  if (!state.finished && legalMoves(state).length === 0) {
+  if (detectStalemate && !state.finished && legalMoves(state).length === 0) {
     // The player to act is stuck. If the other player is too, the game is over.
     const other: PlayerId = state.current === 0 ? 1 : 0;
     const probe = { ...state, current: other };
@@ -230,40 +295,105 @@ function advance(state: GameState): void {
  */
 export function resolveCaptures(state: GameState, capturer: PlayerId): number[] {
   const board = boardCells(state.config.boardRadius);
-  const removed: number[] = [];
+  const soft = state.config.captureRule === "soft";
+  const convert = state.config.captureMode === "convert";
+  const taken: number[] = [];
 
-  for (const tile of [...state.tiles.values()]) {
-    if (tile.owner === capturer) continue;
-    const own = new Set(tile.cells);
-    let surrounded = true;
-    const neighbourOwners = new Set<PlayerId>();
+  // Converting a tile changes who holds the perimeter of its neighbours, which
+  // can bring one of them over the line too. Resolve repeatedly until nothing
+  // more falls. This terminates: every pass hands at least one tile to the
+  // capturer, and their own tiles are never candidates.
+  for (let pass = 0; pass < state.tiles.size + 1; pass++) {
+    let changed = false;
 
-    outer: for (const cell of tile.cells) {
-      for (const nb of cellNeighbours(cell)) {
-        if (own.has(nb)) continue;
-        if (!board.has(nb)) {
-          surrounded = false; // board edge: can never be enclosed
-          break outer;
-        }
-        const id = state.board.get(nb);
-        if (id === undefined) {
-          surrounded = false;
-          break outer;
-        }
-        neighbourOwners.add(state.tiles.get(id)!.owner);
+    for (const tile of [...state.tiles.values()]) {
+      if (tile.owner === capturer) continue;
+
+      const share = boundaryShare(state, tile, board);
+      const falls = soft
+        ? share.byPlayer[capturer] >= share.total * state.config.captureShare
+        : share.enclosed && share.owners.size === 1 && share.owners.has(capturer);
+      if (!falls) continue;
+
+      if (convert) {
+        tile.owner = capturer;
+      } else {
+        for (const c of tile.cells) state.board.delete(c);
+        state.tiles.delete(tile.id);
       }
+      state.scores[capturer] += state.config.captureValue;
+      state.captures[capturer] += 1;
+      taken.push(tile.id);
+      changed = true;
     }
 
-    if (!surrounded) continue;
-    if (neighbourOwners.size !== 1 || !neighbourOwners.has(capturer)) continue;
-
-    for (const c of tile.cells) state.board.delete(c);
-    state.tiles.delete(tile.id);
-    state.scores[capturer] += state.config.captureValue;
-    state.captures[capturer] += 1;
-    removed.push(tile.id);
+    if (!changed) break;
   }
-  return removed;
+  return taken;
+}
+
+/**
+ * A player's total, including the conversion bonus. Conversions are worth their
+ * points twice over: once when banked, and again as a percentage lift on
+ * everything else — turning tiles is meant to compound.
+ */
+export function finalScore(state: GameState, player: PlayerId): number {
+  const base = state.scores[player];
+  const bonus = 1 + state.config.conversionBonus * state.captures[player];
+  return Math.round(base * bonus);
+}
+
+/** Tiles currently owned by each player. */
+export function tileCounts(state: GameState): [number, number] {
+  const counts: [number, number] = [0, 0];
+  for (const tile of state.tiles.values()) counts[tile.owner]++;
+  return counts;
+}
+
+interface BoundaryShare {
+  /** Every boundary slot, including empty ones and those facing off the board. */
+  total: number;
+  /** Slots held by each player. */
+  byPlayer: [number, number];
+  /** True when every slot is on the board and occupied. */
+  enclosed: boolean;
+  /** Which players hold at least one slot. */
+  owners: Set<PlayerId>;
+}
+
+/**
+ * Who holds how much of a tile's perimeter.
+ *
+ * Counted over slots — one per adjacency between a cell of the tile and a cell
+ * outside it — rather than over neighbouring tiles, so a tile pressing along a
+ * long shared border counts for more than one just touching a corner.
+ */
+function boundaryShare(state: GameState, tile: Tile, board: Set<Cell>): BoundaryShare {
+  const own = new Set(tile.cells);
+  const byPlayer: [number, number] = [0, 0];
+  const owners = new Set<PlayerId>();
+  let total = 0;
+  let enclosed = true;
+
+  for (const cell of tile.cells) {
+    for (const nb of cellNeighbours(cell)) {
+      if (own.has(nb)) continue;
+      total++;
+      if (!board.has(nb)) {
+        enclosed = false; // the board wall shields this stretch of the perimeter
+        continue;
+      }
+      const id = state.board.get(nb);
+      if (id === undefined) {
+        enclosed = false;
+        continue;
+      }
+      const owner = state.tiles.get(id)!.owner;
+      byPlayer[owner]++;
+      owners.add(owner);
+    }
+  }
+  return { total, byPlayer, enclosed, owners };
 }
 
 /** Tiles adjacent to the given tile, by id. */
@@ -297,20 +427,83 @@ export function encirclement(state: GameState, tileId: number): number {
     for (const nb of cellNeighbours(cell)) {
       if (own.has(nb)) continue;
       total++;
-      if (!board.has(nb) || state.board.has(nb)) covered++;
+      // An off-board neighbour can never be filled, so it is not progress
+      // towards enclosure. Counting it as covered — as this once did — made
+      // board-edge tiles read as fully enclosed when capture rules say they can
+      // never be taken at all.
+      if (board.has(nb) && state.board.has(nb)) covered++;
     }
   }
   return total === 0 ? 0 : covered / total;
 }
 
+/**
+ * How close a tile is to actually being captured, which is a stricter question
+ * than geometric enclosure. Returns 0 when capture is impossible:
+ *
+ *  - a neighbour lies off the board, so the ring can never be closed; or
+ *  - one of the tile's own side's tiles is adjacent, which permanently spoils
+ *    the "every neighbour belongs to one opponent" condition.
+ *
+ * The second case is a real defensive move: touching your own threatened tile
+ * with another of your tiles makes it uncapturable.
+ */
+export function captureThreat(state: GameState, tileId: number): number {
+  const tile = state.tiles.get(tileId);
+  if (!tile) return 0;
+  const board = boardCells(state.config.boardRadius);
+  const share = boundaryShare(state, tile, board);
+  if (share.total === 0) return 0;
+
+  const opponent: PlayerId = tile.owner === 0 ? 1 : 0;
+
+  if (state.config.captureRule === "soft") {
+    // Fraction of the perimeter the opponent holds, rescaled so that 1.0 is the
+    // moment of loss whatever threshold is configured.
+    const need = share.total * state.config.captureShare;
+    return need <= 0 ? 0 : Math.min(1, share.byPlayer[opponent] / need);
+  }
+
+  // Strict: one friendly neighbour or one open edge is permanent immunity.
+  if (!share.enclosed) return 0;
+  if (share.byPlayer[tile.owner] > 0 || share.owners.size > 1) return 0;
+  return share.byPlayer[opponent] / share.total;
+}
+
+/** The share of a tile's perimeter each player holds, for display and search. */
+export function perimeterShare(
+  state: GameState,
+  tileId: number,
+): { total: number; byPlayer: [number, number] } | null {
+  const tile = state.tiles.get(tileId);
+  if (!tile) return null;
+  const share = boundaryShare(state, tile, boardCells(state.config.boardRadius));
+  return { total: share.total, byPlayer: share.byPlayer };
+}
+
+/** A deep copy, so search can explore without disturbing the live game. */
+export function cloneGame(g: GameState): GameState {
+  return {
+    ...g,
+    board: new Map(g.board),
+    tiles: new Map([...g.tiles].map(([k, v]) => [k, { ...v, cells: [...v.cells] }])),
+    inventories: [{ ...g.inventories[0] }, { ...g.inventories[1] }],
+    scores: [...g.scores] as [number, number],
+    captures: [...g.captures] as [number, number],
+    history: [...g.history],
+  };
+}
+
 export function winner(state: GameState): PlayerId | "draw" | null {
   if (!state.finished) return null;
-  if (state.scores[0] === state.scores[1]) {
-    if (state.tiles.size === 0) return "draw";
-    const placed: [number, number] = [0, 0];
-    for (const t of state.tiles.values()) placed[t.owner]++;
-    if (placed[0] === placed[1]) return "draw";
-    return placed[0] > placed[1] ? 0 : 1;
-  }
-  return state.scores[0] > state.scores[1] ? 0 : 1;
+
+  const a = finalScore(state, 0);
+  const b = finalScore(state, 1);
+  if (a !== b) return a > b ? 0 : 1;
+
+  // Equal points: the larger holding wins. Under conversion this is a real
+  // measure, since taking a tile moves it from one column to the other.
+  const [ta, tb] = tileCounts(state);
+  if (ta === tb) return "draw";
+  return ta > tb ? 0 : 1;
 }

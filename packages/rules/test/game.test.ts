@@ -70,10 +70,10 @@ test("after the opening move, placements must touch the patch", () => {
   }
 });
 
-test("a tile fully enclosed by the opponent is captured and removed", () => {
+test("under remove mode an enclosed tile is taken off the board", () => {
   // Build a real packing, then colour the centre tile for player 1 and every
   // tile touching it for player 0. That is exactly the capture condition.
-  const g = createGame({ boardRadius: 4, captureValue: 10 });
+  const g = createGame({ boardRadius: 4, captureValue: 10, captureMode: "remove" });
   const result = pack(HAT, { core: hexDiscCells(2), allowed: hexDiscCells(4) });
   assert.equal(result.solved, true);
 
@@ -115,7 +115,7 @@ test("a tile fully enclosed by the opponent is captured and removed", () => {
 });
 
 test("a removed tile leaves a hole that a same-handed tile refills", () => {
-  const g = createGame({ boardRadius: 4 });
+  const g = createGame({ boardRadius: 4, captureMode: "remove" });
   const result = pack(HAT, { core: hexDiscCells(2), allowed: hexDiscCells(4) });
   const target = result.placements[0];
 

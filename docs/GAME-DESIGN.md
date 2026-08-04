@@ -55,32 +55,96 @@ objective becomes the natural line of play.
 
 ## 4. Objective 1 — Encirclement
 
-A tile is **surrounded** when every edge along its boundary is shared with a
-placed tile. It is **captured** when, in addition, all of those neighbours belong
-to a single player other than its owner.
+A tile is **captured** when an opponent holds enough of its perimeter. Perimeter
+is counted in *slots* — one per adjacency between a cell of the tile and a cell
+outside it — so a tile pressing along a long shared border counts for more than
+one merely touching at a corner.
 
-On capture:
+Two rules, selectable:
 
-- The capturing player scores the capture value.
-- The captured tile is **removed** from the patch.
+- **Soft** (default): the opponent must hold at least `captureShare` of the
+  perimeter, three quarters by default. **Only their slots count towards it.**
+  The defender's own tiles, empty space, and slots facing off the board all
+  count against the attacker.
+- **Strict**: every slot must be occupied and every one belong to a single
+  opponent.
 
-Removal is mathematically clean: it leaves a tile-shaped hole of known handedness
-and orientation, so it is always refillable — by the capturer, by the original
-owner on a later turn, or by nobody. This produces the mahjong-like clear-and-
-refill rhythm without inventing any new geometry, and it makes capture a
-*tempo* decision rather than a pure gain: you have spent tiles to open a hole
-that either player may now take.
+On capture the tile **converts**: it changes to the capturer's colour and stays
+on the board. That makes every capture a two-tile swing — one leaves your
+opponent's column and joins yours — and it leaves the finished board as a record
+of the whole fight rather than of who happened to place last.
 
-**Variants**
+Conversions **cascade**. A turned tile now counts towards the perimeter of its
+neighbours, so one placement can set off a chain. Resolution repeats until
+nothing more falls, which terminates because every pass hands at least one tile
+to the capturer and their own tiles are never candidates.
 
-- *Soft capture*: fully surrounded, and one player owns a strict majority of the
-  neighbours — that player captures. Faster, messier, more contested.
-- *Siege*: the captured tile is not removed but flips ownership to the capturer.
-  Simpler bookkeeping, more swingy.
+Scoring has two parts:
 
-**Design note.** How hard capture is depends on the neighbour-count distribution
-of a tile in a real patch, which we compute empirically in Phase 2 rather than
-assume. Capture value should be tuned against that number, not guessed.
+- `captureValue` points per conversion, banked immediately.
+- A **conversion bonus**: the final total is multiplied by
+  `1 + conversionBonus × conversions`, 5% per tile by default. Turning tiles is
+  meant to compound, so a player who wins several exchanges is rewarded beyond
+  the raw count.
+
+`captureMode: "remove"` restores the older behaviour, where the tile is taken off
+and leaves a Hat-shaped hole either player may refill. That is the mahjong-like
+clear-and-refill rhythm, and it makes capture a tempo decision rather than a
+gain; conversion instead makes it an accumulation.
+
+**Conversion changes the tempo of the game.** A converted tile immediately
+defends itself — its new owner's tiles now count against re-capture, and it
+shields its neighbours too. Measured over greedy self-play at radius 4 with
+`captureShare` 0.75: conversion yields **2.6 captures per game** against 11.1
+under removal, and every game was decided on points (10/10). Captures become
+rarer and much weightier.
+
+**Why soft capture has no enclosure requirement.** An earlier formulation asked
+for a closed ring *and* a majority. That made defending suicidal: filling the
+last gap beside your own threatened tile completed the encirclement and handed
+it to the opponent. Any full-enclosure gate has this property, because the
+defender's own placement is what closes the ring. Removing the gate and counting
+only the attacker's slots gives the property the rule needs — **reinforcing your
+own tile always helps and can never hand it over.** Verified in
+`packages/rules/test/capture.test.ts` over thousands of positions: a player's own
+placement never raises the threat on their own tiles, and never captures them.
+
+**Threshold.** Swept over AI self-play at radius 4 — captures per game, and the
+share of placed tiles taken:
+
+| `captureShare` | captures/game | tiles taken |
+| --- | --- | --- |
+| 0.55 | 30.8 | 58% |
+| 0.67 | 24.0 | 49% |
+| 0.80 | 13.8 | 32% |
+| 0.90 | 0.4 | 1% |
+
+Below about 0.7 the board churns — tiles are taken as fast as they are placed.
+At 0.9 capture stops happening and games fall back to the tile-count tiebreak,
+which is decided by parity rather than play. The default is **0.75**.
+
+**Threshold under conversion.** Lowering `captureShare` to 0.70 or 0.65 roughly
+doubles the rate to 4 conversions per game, at some cost to decisiveness
+(8-9 of 10 rather than 10 of 10). The default stays 0.75.
+
+**Measured.** Strict capture, as originally specified, essentially never fires.
+Over AI self-play on a radius-3 board:
+
+| | share of tiles |
+| --- | --- |
+| touches the board edge (ring can never close) | 56% |
+| ever fully enclosed | 1% |
+| **touches a friendly tile** (permanent immunity under strict rules) | **91%** |
+| actually capturable | **0%** |
+
+The dominant blocker is the friendly-neighbour clause. Tiles are placed adjacent
+to a growing patch, so your own tiles inevitably end up touching each other, and
+one such contact makes a tile safe forever. Strict capture is therefore a dead
+rule in ordinary play: measured captures per game are 0.00.
+
+Soft capture revives it, and once it did, the game got a real strategic spine:
+the computer opponent's search went from losing to greedy (19%) to beating it
+(75%), because there was finally something worth looking ahead about.
 
 ## 5. Objective 2 — Order-*n* structure
 
@@ -138,7 +202,9 @@ different feel.
 
 Answer these with the simulation harness (ROADMAP Phase 5), not by argument:
 
-1. Is capture achievable often enough to matter, given real neighbour counts?
+1. ~~Is capture achievable often enough to matter?~~ **Answered.** Not under
+   strict rules — 0.00 per game. Under soft rules with `captureShare` 0.75 it is
+   the main event.
 2. Does Tier 3 legality shrink the move space so far that the game becomes
    forced?
 3. What `n`/`k` makes the two objectives competitive rather than one dominating?

@@ -154,16 +154,64 @@ and the same is true of the **packaged** binary running from its asar. Only the
 Windows-specific targets (NSIS, portable, `.ico` embedding) are unverified
 outside CI, which is inherent to cross-building.
 
-## Phase 5 — AI and balance
+## Phase 5 — AI and balance — **done for the opponent, partly for balance**
 
-Heuristic opponent, then MCTS over the exact hashable state. Self-play harness
-sweeping `n`, `k`, target order, legality tier, and capture value; report win
-rates, game length, first-player advantage, and how often each objective decides
-the game.
+`packages/ai` holds three strengths over one evaluation: `random`, `greedy`
+(best position after one move) and `search` (shallow width-limited minimax).
+`tools/ai-arena.ts` plays them against each other and reports win rates and
+per-move cost.
 
-**Deliverable:** tuned default parameters, backed by data, plus a beatable-but-
-respectable opponent. This is where the design questions in GAME-DESIGN §8 get
-answered.
+Measured, radius 4, soft capture, seats alternating:
+
+| matchup | with the old capture rule | with perimeter-share capture |
+| --- | --- | --- |
+| greedy vs random | 75% | **83%** |
+| search vs random | 63% | **100%** |
+| **search vs greedy** | **19%** | **75%** |
+
+The first column was measured when capture almost never fired, and it made
+search look broken. It was not: **the game had nothing to search for.** Once
+capture became a reachable objective, lookahead started paying exactly as
+expected, draws collapsed to near zero, and the app switched its default to
+`search`. A weak evaluation is still a weak evaluation, but the ordering now
+matches intuition.
+
+The general lesson is worth keeping: before concluding that a search is bad,
+check that the position actually contains something to find.
+
+Two findings worth carrying forward:
+
+- **Performance came from the engine, not the search.** `applyMove` re-derived
+  every legal move to validate, so search paid a full move generation per node.
+  Making validation optional cut a move from 1447 ms to 51 ms, a factor of 28.
+- **Strict capture is a dead rule.** See GAME-DESIGN §4 — 0.00 captures per game.
+  This is the answer to open question 1, and it is a design answer, not a bug.
+
+### Sandbox — **done**
+
+`packages/sim` runs AI-versus-AI games and records them; `tools/simulate.ts` and
+the in-app Sandbox panel are two front-ends onto the same code, so a result from
+one is the same computation as a result from the other.
+
+Recorded per game: winner (by contestant *and* by seat, so first-player
+advantage is visible), final and base scores, tiles held, conversions,
+placements, passes, turns, reflected tiles spent, turn of the first conversion,
+largest cascade, lead changes, and duration. Per ply, on request: the move, the
+hand, conversions it caused, running scores and holdings, the highest live
+threat, and how long the AI took to choose.
+
+Reported with mean, median, range and standard deviation, plus a **standard
+error on the win rate** — the sandbox exists to decide whether a rule change did
+anything, and at 20 games a 60% win rate is not evidence of much. `--sweep`
+varies one setting and prints the runs side by side. Export is JSON, per-game
+CSV, or per-ply CSV.
+
+Games are fully determined by setup plus seed, so anything surprising can be
+replayed. In the browser, batches run in short slices on a timer, which keeps
+the page responsive and makes the run cancellable.
+
+Still open: sweeping `n` and `k`, first-player advantage, and whether a pie rule
+is needed — the harness to answer them now exists.
 
 ## Phase 6 — Spectre support
 

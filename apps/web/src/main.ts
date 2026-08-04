@@ -11,17 +11,24 @@ import { HAT_ORIENTATIONS } from "../../../packages/geometry/src/hat.js";
 import { type Cell, cellVertices } from "../../../packages/geometry/src/kite.js";
 import { type Pt, toCartesian } from "../../../packages/geometry/src/point.js";
 import { outline } from "../../../packages/geometry/src/polykite.js";
+import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
+import { initSandbox } from "./sandbox.js";
 import {
   applyMove,
   boardCells,
+  captureThreat,
+  cloneGame,
   createGame,
-  encirclement,
+  DEFAULT_CONFIG,
+  DEFAULT_INVENTORY,
+  finalScore,
   type GameState,
   handOf,
   legalMoves,
   type Move,
   pass,
   type PlayerId,
+  tileCounts,
   winner,
 } from "../../../packages/rules/src/game.js";
 
@@ -33,7 +40,16 @@ let orientation = 0;
 let hover: Move | null = null;
 let cursor: { x: number; y: number } | null = null;
 let history: GameState[] = [];
-let boardRadius = 3;
+let boardRadius = 4;
+
+/** Level playing each seat; null means a human holds it. */
+const aiLevels: [Level | null, Level | null] = [null, "search"];
+let aiThinking = false;
+/** Pause between computer moves, so a machine-versus-machine game is watchable. */
+let aiDelayMs = 280;
+let captureRule: "strict" | "soft" = "soft";
+/** Overridable from the query string; see configFromUrl. */
+let captureShare = DEFAULT_CONFIG.captureShare;
 
 const svg = document.getElementById("board") as unknown as SVGSVGElement;
 const gridLayer = document.getElementById("grid") as unknown as SVGGElement;
@@ -96,26 +112,74 @@ function toBoardPoint(e: PointerEvent): { x: number; y: number } | null {
 
 // --- setup -------------------------------------------------------------------
 
+/**
+ * Inventory and board size can be overridden from the query string, e.g.
+ * `?right=27&left=4&radius=3`. The balance of n to k is the central open
+ * question in the design — see docs/GAME-DESIGN.md — so being able to try a
+ * ratio without editing code is worth the handful of lines.
+ */
+function configFromUrl(): { right: number; left: number } | null {
+  const params = new URLSearchParams(location.search);
+  const radius = Number(params.get("radius"));
+  if (Number.isInteger(radius) && radius >= 1 && radius <= 6) boardRadius = radius;
+
+  const share = Number(params.get("share"));
+  if (share > 0 && share <= 1) captureShare = share;
+
+  const right = Number(params.get("right"));
+  const left = Number(params.get("left"));
+  if (!params.has("right") && !params.has("left")) return null;
+  return {
+    right: Number.isInteger(right) && right >= 0 ? right : DEFAULT_INVENTORY.right,
+    left: Number.isInteger(left) && left >= 0 ? left : DEFAULT_INVENTORY.left,
+  };
+}
+
 function newGame(): void {
-  state = createGame({ boardRadius });
+  const inventory = configFromUrl();
+  state = createGame(
+    inventory
+      ? { boardRadius, inventory, captureRule, captureShare }
+      : { boardRadius, captureRule, captureShare },
+  );
+  aiThinking = false;
   history = [];
   orientation = 0;
   hover = null;
+  cursor = null;
   drawGrid();
   render();
 }
 
-function snapshot(g: GameState): GameState {
-  return {
-    ...g,
-    board: new Map(g.board),
-    tiles: new Map([...g.tiles].map(([k, v]) => [k, { ...v, cells: [...v.cells] }])),
-    inventories: [{ ...g.inventories[0] }, { ...g.inventories[1] }],
-    scores: [...g.scores] as [number, number],
-    captures: [...g.captures] as [number, number],
-    history: [...g.history],
-  };
+/**
+ * The computer takes its turn on a timer rather than inline, so the player sees
+ * their own move land before the reply arrives.
+ */
+function scheduleAi(): void {
+  if (aiThinking || state.finished) return;
+  const level = aiLevels[state.current];
+  if (level === null) return;
+
+  aiThinking = true;
+  renderStatus();
+
+  window.setTimeout(() => {
+    // The seat may have been handed back to a human while we waited.
+    if (aiLevels[state.current] === null || state.finished) {
+      aiThinking = false;
+      render();
+      return;
+    }
+    const move = chooseMove(state, { level });
+    if (move) applyMove(state, move);
+    else pass(state);
+    aiThinking = false;
+    hover = null;
+    render();
+  }, aiDelayMs);
 }
+
+const humanToMove = (): boolean => !aiThinking && aiLevels[state.current] === null;
 
 function drawGrid(): void {
   const cells = [...boardCells(boardRadius)];
@@ -133,7 +197,6 @@ function drawGrid(): void {
     path.setAttribute("class", "kite");
     path.dataset.cell = String(cell);
     path.addEventListener("pointerenter", () => onHover(cell));
-    path.addEventListener("pointerdown", () => onClick(cell));
     gridLayer.appendChild(path);
 
     for (const v of vs) {
@@ -154,62 +217,216 @@ function drawGrid(): void {
 
 // --- interaction -------------------------------------------------------------
 
-function movesAt(cell: Cell): Move[] {
-  return legalMoves(state).filter((m) => m.cells.includes(cell));
+// Legal moves are recomputed once per position, not once per mouse move, and
+// each is given a centre in board coordinates so the cursor can be matched
+// against them cheaply.
+let cachedMoves: Move[] | null = null;
+const moveCentres = new Map<Move, [number, number]>();
+
+function currentMoves(): Move[] {
+  if (!cachedMoves) {
+    cachedMoves = legalMoves(state);
+    moveCentres.clear();
+    for (const m of cachedMoves) moveCentres.set(m, centreOf(m));
+  }
+  return cachedMoves;
 }
 
-/** Prefer the currently selected orientation; otherwise show nothing. */
-function pickMove(cell: Cell): Move | null {
-  const here = movesAt(cell);
-  return here.find((m) => m.orientation === orientation) ?? null;
+function invalidateMoves(): void {
+  cachedMoves = null;
+  moveCentres.clear();
 }
+
+const centreOf = (move: Move): [number, number] => centreOfCells(move.cells);
+
+/** How far from a placement's centre the cursor may sit and still snap to it. */
+const SNAP_RADIUS = ORIENTED_EXTENT;
+
+/**
+ * The legal placement nearest the cursor, in the current orientation.
+ *
+ * The previous version asked a much narrower question — "is there a placement
+ * covering the exact kite under the pointer?" — which made most of the board
+ * look illegal. In a typical mid-game position only a handful of the 35 legal
+ * moves share your current orientation, so unless the cursor happened to land
+ * on one of their eight kites you saw nothing, even with an obvious gap in
+ * front of you. Matching on proximity instead means the tile is offered
+ * wherever it can actually go.
+ */
+function nearestMove(): Move | null {
+  if (!cursor || state.finished) return null;
+  let best: Move | null = null;
+  let bestDistance = Infinity;
+  for (const move of currentMoves()) {
+    if (move.orientation !== orientation) continue;
+    const centre = moveCentres.get(move);
+    if (!centre) continue;
+    const d = Math.hypot(centre[0] - cursor.x, centre[1] - cursor.y);
+    if (d < bestDistance) {
+      bestDistance = d;
+      best = move;
+    }
+  }
+  return bestDistance <= SNAP_RADIUS ? best : null;
+}
+
+/** Count of placements available in a given orientation. */
+function movesFor(o: number): number {
+  return currentMoves().filter((m) => m.orientation === o).length;
+}
+
+/** Count of placements available in the orientation currently selected. */
+function movesInOrientation(): number {
+  return movesFor(orientation);
+}
+
+let lastInfoTile: number | null = null;
 
 function onHover(cell: Cell): void {
   if (state.finished) return;
-  hover = pickMove(cell);
-  const occupant = state.board.get(cell);
-  if (occupant !== undefined) showTileInfo(occupant, encirclement(state, occupant));
-  renderGhost();
+  const occupant = state.board.get(cell) ?? null;
+  if (occupant !== null && occupant !== lastInfoTile) {
+    showTileInfo(occupant, captureThreat(state, occupant));
+  }
+  lastInfoTile = occupant;
 }
 
-function onClick(cell: Cell): void {
-  if (state.finished) return;
-  const move = pickMove(cell);
-  if (!move) {
-    flashMessage("No legal placement there in this orientation — press R or F.");
+/** Places whatever is currently previewed, so what you see is what you get. */
+function onClick(): void {
+  if (state.finished || !humanToMove()) return;
+  if (!hover) {
+    const inOrientation = movesInOrientation();
+    flashMessage(
+      inOrientation === 0
+        ? "This orientation does not fit anywhere — press R to rotate or F to flip."
+        : "Move closer to a legal spot; this orientation fits in " +
+          `${inOrientation} place${inOrientation === 1 ? "" : "s"}.`,
+    );
     return;
   }
-  history.push(snapshot(state));
-  applyMove(state, move);
+  history.push(cloneGame(state));
+  applyMove(state, hover);
   hover = null;
   render();
 }
 
+/**
+ * Rotate to the next orientation that can actually be played.
+ *
+ * A single orientation frequently fits nowhere on the board — in a typical
+ * position roughly half of the twelve do — so plain rotation left you cycling
+ * blind through dead angles with no indication that the tile was placeable at
+ * all. Skipping them means R always lands somewhere useful. The readout shows
+ * the true rotation, so the jump is visible rather than mysterious.
+ */
 function cycleRotation(delta: number): void {
   const hand = orientation >= 6 ? 6 : 0;
-  const r = (((orientation - hand + delta) % 6) + 6) % 6;
-  orientation = hand + r;
-  renderGhost();
-  renderStatus();
+  const from = orientation - hand;
+
+  for (let step = 1; step <= 6; step++) {
+    const candidate = hand + ((((from + delta * step) % 6) + 6) % 6);
+    if (movesFor(candidate) > 0) {
+      orientation = candidate;
+      refreshPreview();
+      return;
+    }
+  }
+
+  // Nothing in this hand fits. Still rotate, so the key feels responsive.
+  orientation = hand + ((((from + delta) % 6) + 6) % 6);
+  flashMessage("No rotation of this hand fits anywhere — press F to switch hands.");
+  refreshPreview();
 }
 
+/**
+ * Switching hands is refused when that hand is empty. Left-handed tiles run out
+ * quickly — there are only four — and silently entering a mode where nothing
+ * can be placed reads as the game forbidding legal moves.
+ */
 function toggleHand(): void {
-  orientation = orientation >= 6 ? orientation - 6 : orientation + 6;
+  const target = orientation >= 6 ? "right" : "left";
+  if (state.inventories[state.current][target] === 0) {
+    flashMessage(`No ${target}-handed tiles left — staying ${target === "left" ? "right" : "left"}-handed.`);
+    return;
+  }
+
+  const hand = orientation >= 6 ? 0 : 6;
+  const r = orientation % 6;
+  let next = hand + r;
+  if (movesFor(next) === 0) {
+    for (let step = 1; step <= 6; step++) {
+      const candidate = hand + ((r + step) % 6);
+      if (movesFor(candidate) > 0) {
+        next = candidate;
+        break;
+      }
+    }
+  }
+  orientation = next;
+  refreshPreview();
+}
+
+function refreshPreview(): void {
+  hover = nearestMove();
   renderGhost();
   renderStatus();
 }
 
 function undo(): void {
+  if (aiThinking) return;
+  // Stored positions are ones a human was to move in, so a single pop already
+  // steps back over the computer's reply.
   const prev = history.pop();
   if (!prev) return;
   state = prev;
   hover = null;
+  aiThinking = false;
   render();
 }
 
 // --- rendering ---------------------------------------------------------------
 
+/**
+ * After a move the board has changed, and the orientation still selected may
+ * now fit nowhere — which looks exactly like the game refusing a legal move.
+ * Rotate to one that fits, staying within the current hand: crossing to the
+ * other hand on the player's behalf could spend a scarce reflected tile they
+ * never chose to spend.
+ */
+function ensurePlayableOrientation(): void {
+  if (state.finished || movesFor(orientation) > 0) return;
+
+  const hand = orientation >= 6 ? 6 : 0;
+  const from = orientation % 6;
+  for (let step = 1; step <= 6; step++) {
+    const candidate = hand + ((from + step) % 6);
+    if (movesFor(candidate) > 0) {
+      orientation = candidate;
+      return;
+    }
+  }
+
+  // Nothing in this hand fits. Crossing hands is normally the player's call,
+  // but not when the current hand is empty — then it is the only hand they
+  // have, and leaving them pointed at it just reads as a broken board.
+  const handName = hand === 6 ? "left" : "right";
+  if (state.inventories[state.current][handName] > 0) return;
+
+  const other = hand === 6 ? 0 : 6;
+  for (let step = 0; step < 6; step++) {
+    const candidate = other + ((from + step) % 6);
+    if (movesFor(candidate) > 0) {
+      orientation = candidate;
+      return;
+    }
+  }
+}
+
 function render(): void {
+  invalidateMoves();
+  scheduleAi();
+  ensurePlayableOrientation();
+  hover = nearestMove();
   renderTiles();
   renderGhost();
   renderStatus();
@@ -227,12 +444,36 @@ function renderTiles(): void {
       `tile p${tile.owner}${tile.reflected ? " reflected" : ""}`,
     );
 
-    const threat = encirclement(state, tile.id);
-    if (threat >= 0.999) path.classList.add("doomed");
-    else if (threat >= 0.7) path.classList.add("threatened");
+    const threat = captureThreat(state, tile.id);
+    if (threat >= 0.85) path.classList.add("doomed");
+    else if (threat >= 0.55) path.classList.add("threatened");
 
     tileLayer.appendChild(path);
+
+    const [cx, cy] = centreOfCells(tile.cells);
+    const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    label.setAttribute("x", cx.toFixed(2));
+    label.setAttribute("y", cy.toFixed(2));
+    label.setAttribute("class", `tile-label p${tile.owner}`);
+    label.textContent = String(tile.id);
+    tileLayer.appendChild(label);
   }
+}
+
+/** Centre of a set of cells in board coordinates. */
+function centreOfCells(cells: readonly Cell[]): [number, number] {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (const cell of cells) {
+    for (const v of cellVertices(cell)) {
+      const [x, y] = project(v);
+      sx += x;
+      sy += y;
+      n++;
+    }
+  }
+  return [sx / n, sy / n];
 }
 
 /**
@@ -277,8 +518,9 @@ function renderHud(): void {
   );
 
   const hand = handOf(orientation);
+  const fits = state.finished ? 0 : movesInOrientation();
   text("hud-hand", hand === "left" ? "Left-handed" : "Right-handed");
-  text("hud-rot", `${(orientation % 6) * 60}°`);
+  text("hud-rot", `${(orientation % 6) * 60}° · ${fits} fit${fits === 1 ? "" : "s"}`);
 
   const hud = document.getElementById("hud");
   if (hud) {
@@ -297,7 +539,14 @@ function renderStatus(): void {
   const w = winner(state);
   const hand = handOf(orientation);
 
-  text("turn", state.finished ? "Game over" : `${PLAYER_NAMES[state.current]} to place`);
+  text(
+    "turn",
+    state.finished
+      ? "Game over"
+      : aiThinking
+        ? `${PLAYER_NAMES[state.current]} is thinking…`
+        : `${PLAYER_NAMES[state.current]} to place`,
+  );
   text(
     "result",
     state.finished
@@ -310,19 +559,24 @@ function renderStatus(): void {
   );
   text("orientation", `${hand}-handed, rotation ${orientation % 6}`);
 
+  const tiles = tileCounts(state);
   for (const p of [0, 1] as PlayerId[]) {
-    text(`score-${p}`, String(state.scores[p]));
+    const bonus = Math.round(state.config.conversionBonus * state.captures[p] * 100);
+    text(`score-${p}`, String(finalScore(state, p)));
+    text(`bonus-${p}`, bonus > 0 ? `+${bonus}%` : "—");
+    text(`tiles-${p}`, String(tiles[p]));
     text(`captures-${p}`, String(state.captures[p]));
     text(`right-${p}`, String(state.inventories[p].right));
     text(`left-${p}`, String(state.inventories[p].left));
   }
 
-  const legal = state.finished ? 0 : legalMoves(state).length;
-  text("legal", String(legal));
+  const total = state.finished ? 0 : currentMoves().length;
+  const here = state.finished ? 0 : movesInOrientation();
+  text("legal", `${here} in this orientation · ${total} in all`);
 
   const threats = [...state.tiles.values()]
-    .map((t) => ({ t, e: encirclement(state, t.id) }))
-    .filter((x) => x.e >= 0.7)
+    .map((t) => ({ t, e: captureThreat(state, t.id) }))
+    .filter((x) => x.e >= 0.5)
     .sort((a, b) => b.e - a.e)
     .slice(0, 5);
   const list = document.getElementById("threats");
@@ -339,7 +593,7 @@ function renderStatus(): void {
       li.innerHTML =
         `<span class="swatch p${t.owner}"></span>` +
         `${PLAYER_NAMES[t.owner]} tile #${t.id}` +
-        `${t.reflected ? " (left)" : ""} — ${Math.round(e * 100)}% enclosed`;
+        `${t.reflected ? " (left)" : ""} — ${Math.round(e * 100)}% to capture`;
       list.appendChild(li);
     }
   }
@@ -353,7 +607,7 @@ function showTileInfo(id: number, threat: number): void {
   flashMessage(
     `Tile #${id}: ${PLAYER_NAMES[tile.owner]}, ` +
       `${tile.reflected ? "left" : "right"}-handed, ` +
-      `${Math.round(threat * 100)}% enclosed.`,
+      `${Math.round(threat * 100)}% of the way to capture.`,
   );
 }
 
@@ -371,14 +625,31 @@ document.getElementById("undo")?.addEventListener("click", undo);
 document.getElementById("rotate")?.addEventListener("click", () => cycleRotation(1));
 document.getElementById("flip")?.addEventListener("click", toggleHand);
 document.getElementById("pass")?.addEventListener("click", () => {
-  if (state.finished) return;
-  history.push(snapshot(state));
+  if (state.finished || !humanToMove()) return;
+  history.push(cloneGame(state));
   pass(state);
   render();
 });
 
 document.getElementById("radius")?.addEventListener("change", (e) => {
   boardRadius = Number((e.target as HTMLSelectElement).value);
+  newGame();
+});
+
+for (const seat of [0, 1] as PlayerId[]) {
+  document.getElementById(`player-${seat}`)?.addEventListener("change", (e) => {
+    const value = (e.target as HTMLSelectElement).value;
+    aiLevels[seat] = value === "human" ? null : (value as Level);
+    render();
+  });
+}
+
+document.getElementById("speed")?.addEventListener("change", (e) => {
+  aiDelayMs = Number((e.target as HTMLSelectElement).value);
+});
+
+document.getElementById("rule")?.addEventListener("change", (e) => {
+  captureRule = (e.target as HTMLSelectElement).value as "strict" | "soft";
   newGame();
 });
 
@@ -390,16 +661,22 @@ window.addEventListener("keydown", (e) => {
 
 svg.addEventListener("pointermove", (e) => {
   cursor = toBoardPoint(e as PointerEvent);
+  hover = nearestMove();
   renderGhost();
 });
+
+svg.addEventListener("pointerdown", () => onClick());
 
 svg.addEventListener("pointerleave", () => {
   hover = null;
   cursor = null;
+  lastInfoTile = null;
   renderGhost();
 });
 
 // Twelve orientations, and the UI never lets you pick a thirteenth.
 console.assert(HAT_ORIENTATIONS.length === 12, "expected 12 orientations");
+
+initSandbox();
 
 newGame();

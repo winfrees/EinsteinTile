@@ -35,15 +35,19 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 21 tests, including a full re-derivation of the Hat
+npm test             # 51 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
-Your tile follows the cursor at all times: it snaps to the grid in your colour
-wherever it can legally land, and floats free in grey where it cannot. A readout
-in the top corner of the board shows the same tile at its true orientation, so
-handedness and rotation are readable without moving the mouse. <kbd>R</kbd>
-rotates, <kbd>F</kbd> switches handedness, click to place.
+Your tile follows the cursor at all times: it snaps to the nearest legal spot in
+your colour, and floats free in grey when none is in range. A readout in the top
+corner shows the same tile at its true orientation with the number of places it
+fits, so handedness and rotation are readable without moving the mouse.
+<kbd>R</kbd> rotates — skipping orientations that fit nowhere — and <kbd>F</kbd>
+switches handedness, refusing when that hand is empty.
+
+Inventory, board size and the capture threshold can be set from the query string
+for playtesting, e.g. `?right=27&left=4&radius=3&share=0.7`.
 
 ## Windows executable
 
@@ -116,12 +120,79 @@ uses a single handedness. Exactly one candidate survives, and
 | 2 — Tiling and recognition (Objective 2) | next |
 | 3 — Rules engine | done for Tier-1 legality and Objective 1 |
 | 4 — Playable web app | done — hot-seat, verified in-browser |
-| 5-9 — AI, Spectre, hardware | not started |
+| 5 — AI opponent | done — three strengths, benchmarked |
+| 5b — Sandbox and simulation | done — batches, statistics, export |
+| 6-9 — Spectre, hardware | not started |
 | Windows packaging | done — CI workflow, Electron shell, generated icon |
 
+## Playing the computer
+
+Pick an opponent for Teal in the sidebar: *easy* plays at random, *normal* takes
+the best position after one move, *deep* searches a ply further. Measured at
+radius 4 with soft capture, *deep* beats *normal* 75% of the time and *easy*
+100%. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
+
+```sh
+npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
+```
+
+## Sandbox and simulation
+
+Two AIs can play each other, both to watch and to gather data.
+
+**In the app**: set both seats to an AI to watch a game play itself, with a
+speed control. The *Sandbox* panel runs headless batches — pick the two levels,
+the number of games and any rule settings, and it reports win rates with a
+standard error, conversions, placements, score margins, lead changes and left-
+tile usage. Results export as JSON, per-game CSV, or per-ply CSV.
+
+**On the command line**, the same simulation package:
+
+```sh
+npm run simulate -- --games 40 --a search --b greedy --radius 4
+npm run simulate -- --sweep share=0.65,0.7,0.75,0.8 --games 30
+npm run simulate -- --sweep mode=convert,remove --games 30 --out runs/
+npm run simulate -- --games 20 --moves --out runs/     # keep per-ply data
+```
+
+A sweep varies one setting and prints the runs side by side, which is the shape
+most balance questions take:
+
+```
+captureShare   win A   ± s.e.   conv  placed  margin  leads   on pts
+0.65           50.0%    15.8%    4.0    31.0    29.8    0.0     8/10
+0.75           37.5%    17.1%    2.0    30.9     9.0    0.0     6/10
+0.85           44.4%    16.6%    1.0    31.7    11.0    0.0     7/10
+```
+
+Every run is reproducible: a game is fully determined by its setup and seed, so
+a surprising result can be replayed. `--out` writes JSON, CSV and the text
+report; the standard error is printed because at 20 games a 60% win rate is not
+evidence of much.
+
+## A note on capture
+
+The strict rule — every neighbouring tile must be yours — fires essentially
+never: 91% of tiles end up touching one of their owner's own tiles, which makes
+them permanently immune. Measured captures per game: **0.00**.
+
+The default soft rule instead asks that an opponent hold three quarters of a
+tile's perimeter, counting **only their own edges** towards it. The defender's
+tiles, empty space and the board wall all count against the attacker, so
+reinforcing your own threatened tile always helps and can never hand it over —
+a property an earlier majority-plus-enclosure formulation got backwards, since
+filling the last gap yourself completed the ring.
+
+A captured tile **converts** rather than disappearing: it changes colour and
+stays, so each capture is a two-tile swing, and conversions cascade into
+neighbours. Each one also lifts the final total by 5%. Measured at radius 4,
+conversion gives 2.6 captures per game against 11.1 under removal — rarer but
+far weightier, since a turned tile immediately defends itself. Details, the
+threshold sweep and the regression tests are in
+[docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) section 4.
+
 What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring
-(Objective 2), any AI opponent, and the Spectre. See
-[docs/ROADMAP.md](docs/ROADMAP.md).
+(Objective 2), and the Spectre. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Layout
 
@@ -129,6 +200,8 @@ What is **not** built yet: Tier-2/3 legality, order-*n* structure scoring
 packages/geometry   exact kite-grid arithmetic, polyforms, the Hat
 packages/tiling     placement enumeration, backtracking packer
 packages/rules      game state, legality, capture, scoring
+packages/ai         evaluation and the computer opponent
+packages/sim        simulation harness, statistics, export
 apps/web            hot-seat UI (SVG, no framework, no bundler)
 apps/desktop        Electron shell for the Windows build (separate install)
 tools/              derivation scripts, icon generator, static server

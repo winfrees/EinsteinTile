@@ -55,8 +55,42 @@
             Board
             <select id="radius">
               <option value="2">small</option>
-              <option value="3" selected>medium</option>
-              <option value="4">large</option>
+              <option value="3">medium</option>
+              <option value="4" selected>large</option>
+            </select>
+          </label>
+          <label class="radius">
+            Amber
+            <select id="player-0">
+              <option value="human" selected>human</option>
+              <option value="random">AI · easy</option>
+              <option value="greedy">AI · normal</option>
+              <option value="search">AI · deep</option>
+            </select>
+          </label>
+          <label class="radius">
+            Teal
+            <select id="player-1">
+              <option value="human">human</option>
+              <option value="random">AI · easy</option>
+              <option value="greedy">AI · normal</option>
+              <option value="search" selected>AI · deep</option>
+            </select>
+          </label>
+          <label class="radius">
+            Speed
+            <select id="speed">
+              <option value="0">instant</option>
+              <option value="120">fast</option>
+              <option value="280" selected>normal</option>
+              <option value="700">slow</option>
+            </select>
+          </label>
+          <label class="radius">
+            Capture
+            <select id="rule">
+              <option value="soft" selected>soft</option>
+              <option value="strict">strict</option>
             </select>
           </label>
         </div>
@@ -67,7 +101,9 @@
           </thead>
           <tbody>
             <tr><th>Score</th><td id="score-0">0</td><td id="score-1">0</td></tr>
-            <tr><th>Captures</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
+            <tr><th>Conversion bonus</th><td id="bonus-0">—</td><td id="bonus-1">—</td></tr>
+            <tr><th>Converted</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
+            <tr><th>Tiles held</th><td id="tiles-0">0</td><td id="tiles-1">0</td></tr>
             <tr><th>Right-handed</th><td id="right-0">—</td><td id="right-1">—</td></tr>
             <tr class="scarce">
               <th>Left-handed</th><td id="left-0">—</td><td id="left-1">—</td>
@@ -81,10 +117,62 @@
           way into the H metatile. Spend them carefully.
         </p>
 
-        <h2>Under threat</h2>
+        <h2>Close to converting</h2>
         <ul id="threats" class="threats"></ul>
 
         <p class="legal">Legal placements available: <span id="legal">—</span></p>
+
+        <details class="sandbox">
+          <summary>Sandbox — run AI vs AI batches</summary>
+          <p class="note">
+            Set both seats to an AI above to watch a game play itself. To gather
+            data instead, run a batch here: games are simulated headlessly and
+            the results can be exported.
+          </p>
+
+          <div class="sim-grid">
+            <label>A<select id="sim-a">
+              <option value="random">easy</option>
+              <option value="greedy">normal</option>
+              <option value="search" selected>deep</option>
+            </select></label>
+            <label>B<select id="sim-b">
+              <option value="random">easy</option>
+              <option value="greedy" selected>normal</option>
+              <option value="search">deep</option>
+            </select></label>
+            <label>Games<input id="sim-games" type="number" min="1" max="500" value="20" /></label>
+            <label>Seed<input id="sim-seed" type="number" value="1" /></label>
+            <label>Radius<input id="sim-radius" type="number" min="1" max="6" value="4" /></label>
+            <label>Share<input id="sim-share" type="number" step="0.05" min="0.1" max="1" value="0.75" /></label>
+            <label>Rule<select id="sim-rule">
+              <option value="soft" selected>soft</option>
+              <option value="strict">strict</option>
+            </select></label>
+            <label>Mode<select id="sim-mode">
+              <option value="convert" selected>convert</option>
+              <option value="remove">remove</option>
+            </select></label>
+            <label>Bonus<input id="sim-bonus" type="number" step="0.01" min="0" max="1" value="0.05" /></label>
+            <label>Right<input id="sim-right" type="number" min="0" value="27" /></label>
+            <label>Left<input id="sim-left" type="number" min="0" value="4" /></label>
+            <label class="check"><input id="sim-moves" type="checkbox" /> per-move data</label>
+          </div>
+
+          <div class="controls sim-actions">
+            <button id="sim-run" type="button">Run batch</button>
+            <button id="sim-cancel" type="button" disabled>Stop</button>
+            <span id="sim-status" class="sim-status">idle</span>
+          </div>
+
+          <pre id="sim-report" class="sim-report"></pre>
+
+          <div class="controls">
+            <button id="sim-json" type="button" disabled>Download JSON</button>
+            <button id="sim-csv" type="button" disabled>Download CSV</button>
+            <button id="sim-moves-csv" type="button" disabled>Per-move CSV</button>
+          </div>
+        </details>
 
         <details>
           <summary>How to play</summary>
@@ -93,15 +181,28 @@
             opening move, share an edge with the existing patch.
           </p>
           <p>
-            <strong>Objective:</strong> surround an opponent's tile completely —
-            every edge of it touching tiles you own — to capture it. A captured
-            tile is removed, leaving a Hat-shaped hole either player can refill.
+            <strong>Objective:</strong> take enough of an opponent tile's
+            perimeter and it <em>converts</em> — it changes to your colour and
+            stays on the board, so every capture is a two-tile swing. Converting
+            can cascade: a turned tile counts towards its neighbours.
+            Each conversion also lifts your final total by a percentage, so
+            turning tiles compounds.
           </p>
           <p>
-            Your tile follows the cursor at all times. Where it can legally
-            land it snaps to the grid in your colour; where it cannot it floats
-            free in grey. <kbd>R</kbd> rotates, <kbd>F</kbd> switches between
-            right- and left-handed tiles.
+            Under <em>soft</em> capture you need three quarters of a tile's
+            perimeter. Only your edges count towards it — the defender's own
+            tiles, empty space and the board wall all count against you, so
+            reinforcing your own threatened tile always helps and can never
+            hand it over. Under <em>strict</em> every neighbour must be yours,
+            which measured self-play shows almost never happens: 91% of tiles
+            end up touching a friendly tile, and that alone makes them
+            permanently safe.
+          </p>
+          <p>
+            Your tile follows the cursor at all times, snapping to the nearest
+            legal spot in your colour and floating free in grey when none is in
+            range. <kbd>R</kbd> rotates — skipping orientations that fit
+            nowhere — and <kbd>F</kbd> switches handedness.
           </p>
           <p>
             The readout in the top corner of the board shows the same tile at
