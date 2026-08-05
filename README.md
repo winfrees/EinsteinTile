@@ -35,7 +35,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 51 tests, including a full re-derivation of the Hat
+npm test             # 53 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
@@ -145,6 +145,12 @@ speed control. The *Sandbox* panel runs headless batches — pick the two levels
 the number of games and any rule settings, and it reports win rates with a
 standard error, conversions, placements, score margins, lead changes and left-
 tile usage. Results export as JSON, per-game CSV, or per-ply CSV.
+
+Batches run in a worker, so the page stays responsive and Stop takes effect
+immediately; a stopped run still reports and exports what it finished. Expect
+roughly 3.9s per game for deep vs normal at radius 4, and 0.9s for normal vs
+normal — the panel shows elapsed time and an estimate once the first game
+lands.
 
 **On the command line**, the same simulation package:
 

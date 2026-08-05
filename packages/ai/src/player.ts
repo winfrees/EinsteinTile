@@ -72,7 +72,15 @@ function scoreAfter(
  * case the caller should pass).
  */
 export function chooseMove(state: GameState, options: AiOptions = {}): Move | null {
-  const { level, width, replyWidth, weights, random } = { ...DEFAULTS, ...options };
+  // Resolved field by field rather than by spreading. A caller that passes
+  // `{ width: undefined }` — which is what building an options object from
+  // optional fields produces — would otherwise overwrite the default with
+  // undefined, and `Math.max(1, undefined)` is NaN.
+  const level = options.level ?? DEFAULTS.level;
+  const width = options.width ?? DEFAULTS.width;
+  const replyWidth = options.replyWidth ?? DEFAULTS.replyWidth;
+  const weights = options.weights ?? DEFAULTS.weights;
+  const random = options.random ?? DEFAULTS.random;
 
   const moves = legalMoves(state);
   if (moves.length === 0) return null;
@@ -93,8 +101,9 @@ export function chooseMove(state: GameState, options: AiOptions = {}): Move | nu
     return pickAmongTies(ranked, random).move;
   }
 
-  const candidates = ranked.slice(0, Math.max(1, width));
-  let best = candidates[0];
+  const kept = Math.max(1, Number.isFinite(width) ? width : DEFAULTS.width);
+  const candidates = ranked.slice(0, kept);
+  let best = candidates[0] ?? ranked[0];
   let bestValue = -Infinity;
 
   for (const candidate of candidates) {
@@ -110,7 +119,7 @@ export function chooseMove(state: GameState, options: AiOptions = {}): Move | nu
       const theirRanked = replies
         .map((reply) => ({ reply, score: scoreAfter(candidate.next, reply, candidate.next.current, weights).score }))
         .sort((a, b) => b.score - a.score)
-        .slice(0, Math.max(1, replyWidth));
+        .slice(0, Math.max(1, Number.isFinite(replyWidth) ? replyWidth : DEFAULTS.replyWidth));
 
       value = Infinity;
       for (const { reply } of theirRanked) {
