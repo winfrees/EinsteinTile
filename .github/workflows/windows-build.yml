@@ -1,11 +1,22 @@
 name: Windows build
 
-# Builds the Windows installer and portable .exe on every push and pull
-# request, and cuts a GitHub Release when given a version.
+# Builds and validates the Windows desktop app, and cuts a GitHub Release when
+# given a version.
 #
-# To release, run this workflow from the Actions tab and enter a version such
-# as 1.2.0 — it stamps the manifests, builds, then creates tag v1.2.0 and a
-# release carrying both artifacts. Pushing a v* tag releases that tag instead.
+# Storage policy. Workflow artifacts count against the account's Actions storage
+# quota (0.5 GB on the free plan); GitHub Release assets do not. An Electron
+# installer is ~85 MB, so uploading both targets on every push filled the quota
+# in about three runs. Therefore:
+#
+#   - ordinary pushes and pull requests build but package with `--dir`, which
+#     validates the packaging configuration without producing installers, and
+#     upload nothing at all;
+#   - releases package fully and publish straight to the Release from this same
+#     job, so the installers never pass through artifact storage;
+#   - an installer can still be had without cutting a release, via the
+#     `keep_artifact` input, and it expires in days rather than a month.
+#
+# Net effect: zero ongoing artifact storage.
 
 on:
   push:
@@ -26,9 +37,19 @@ on:
         description: "Create the release as a draft"
         type: boolean
         default: false
+      keep_artifact:
+        description: "Upload the installers as a workflow artifact (consumes Actions storage)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+# Supersede in-flight runs for the same branch, so a burst of pushes does not
+# leave several full builds running. Releases are never cancelled.
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) }}
 
 jobs:
   # Resolving the version up front means the Windows job stamps it before
@@ -88,6 +109,9 @@ jobs:
     name: Build Windows executable
     needs: version
     runs-on: windows-latest
+    permissions:
+      # Needed only by the publish step, which runs on releases.
+      contents: write
 
     steps:
       - name: Check out
@@ -123,40 +147,34 @@ jobs:
         working-directory: apps/desktop
         run: npm ci --no-audit --no-fund
 
-      - name: Package
+      # Validation build: exercises the config, the icon and the asar file globs
+      # without producing installers nobody will download.
+      - name: Package (validate only)
+        if: needs.version.outputs.release != 'true' && !inputs.keep_artifact
+        working-directory: apps/desktop
+        run: npx electron-builder --win --dir
+
+      - name: Package (installers)
+        if: needs.version.outputs.release == 'true' || inputs.keep_artifact
         working-directory: apps/desktop
         run: npx electron-builder --win --publish never
 
-      - name: Upload installer and portable build
+      # Opt-in only, and short-lived. Release assets are the storage-free route.
+      - name: Upload installers
+        if: inputs.keep_artifact
         uses: actions/upload-artifact@v4
         with:
           name: einsteintile-windows-${{ needs.version.outputs.version }}
           if-no-files-found: error
-          retention-days: 30
-          path: |
-            apps/desktop/dist/*.exe
-            apps/desktop/dist/*.blockmap
-            apps/desktop/dist/latest.yml
+          retention-days: 5
+          path: apps/desktop/dist/*.exe
 
-  release:
-    name: Publish release
-    needs: [version, windows]
-    if: needs.version.outputs.release == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Download build
-        uses: actions/download-artifact@v4
-        with:
-          name: einsteintile-windows-${{ needs.version.outputs.version }}
-          path: dist
-
-      - name: Publish
+      # Published from this job rather than handed to another one through an
+      # artifact: the hand-off was itself costing a full copy of both installers.
+      - name: Publish release
+        if: needs.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          # Creates the tag at this commit when it does not already exist.
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: EinsteinTile ${{ needs.version.outputs.version }}
@@ -164,7 +182,7 @@ jobs:
           prerelease: ${{ inputs.prerelease || false }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: dist/*
+          files: apps/desktop/dist/*.exe
           body: |
             EinsteinTile ${{ needs.version.outputs.version }} — a two-player
             abstract strategy game on the Hat aperiodic monotile.
@@ -175,3 +193,17 @@ jobs:
             - `EinsteinTile-${{ needs.version.outputs.version }}-portable.exe` — no install needed
 
             The builds are unsigned, so SmartScreen will warn on first run.
+
+      - name: Summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            if [ "${{ needs.version.outputs.release }}" = "true" ]; then
+              echo "Published **${{ needs.version.outputs.tag }}**; installers are attached to the release, which does not use Actions storage."
+            elif [ "${{ inputs.keep_artifact }}" = "true" ]; then
+              echo "Installers uploaded as an artifact, expiring in 5 days."
+            else
+              echo "Validation build only — packaged with \`--dir\`, nothing uploaded, no Actions storage used."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

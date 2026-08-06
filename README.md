@@ -51,8 +51,29 @@ for playtesting, e.g. `?right=27&left=4&radius=3&share=0.7`.
 
 ## Windows executable
 
-`.github/workflows/windows-build.yml` builds a Windows installer and a portable
-`.exe` on every push and pull request. Artifacts appear under the workflow run.
+`.github/workflows/windows-build.yml` validates the desktop build on every push
+and pull request, and produces installers when you cut a release.
+
+### Actions storage
+
+Workflow artifacts count against the account's Actions storage quota — 0.5 GB on
+the free plan — while **GitHub Release assets do not**. An Electron installer is
+around 85 MB, so uploading both targets on every push fills the quota in about
+three runs. The workflow is arranged around that:
+
+| Trigger | What it does | Actions storage |
+| --- | --- | --- |
+| pull request, push to `main` | packages with `--dir`, validating the config, icon and asar globs without building installers | **none** |
+| release (version input or `v*` tag) | builds both installers and publishes them straight to the Release from the same job | **none** |
+| dispatch with `keep_artifact` | builds installers and uploads them, expiring in 5 days | ~170 MB for 5 days |
+
+The installers are no longer handed between jobs through an artifact — that
+hand-off was itself storing a full copy of both. Releases remain the way to get
+a build you intend to keep.
+
+To reclaim space already used, run the **Prune artifacts** workflow. It reports
+what is stored and how old it is; untick `dry_run` to delete. It also runs weekly
+so the quota does not creep back up.
 
 ### Cutting a release
 
