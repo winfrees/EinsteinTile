@@ -26,6 +26,7 @@ on.
 
 | Doc | What's in it |
 | --- | --- |
+| [docs/MANUAL.md](docs/MANUAL.md) | **Player's manual** — setup, turns, capture, scoring, controls, the sandbox, tactics. Start here to actually play. |
 | [docs/GEOMETRY.md](docs/GEOMETRY.md) | The mathematical substrate: kite grid, exact coordinates, placements, adjacency, the substitution hierarchy. Verified facts and open verification tasks. |
 | [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) | Rules: turn structure, legality tiers, the two win conditions, the handedness economy, variants. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phased implementation plan, architecture, deliverables, risks. |
@@ -114,6 +115,22 @@ The app icon is not checked in. It is rendered at build time from the *derived*
 Hat outline by `tools/make-icon.js`, which rasterises the polygon and writes PNG
 and ICO by hand — so the icon can never drift from the shape the engine
 actually uses.
+
+## The manual
+
+[docs/MANUAL.md](docs/MANUAL.md) is the player's manual. An illustrated edition
+lives at `docs/manual.html`, rendered from `docs/manual.src.html` by:
+
+```sh
+npm run manual
+```
+
+Nothing on that page is drawn by hand. The masthead patch is a real packing from
+`pack()`, the twelve orientation outlines come from `HAT_ORIENTATIONS`, and the
+cascade figure is an actual position replayed from a seed — including the
+perimeter counts quoted in its caption, so the prose and the picture cannot
+disagree. If the derivation, the packer or the capture rule changes, the build
+either follows or fails loudly.
 
 Two tools reproduce the geometry from scratch:
 
