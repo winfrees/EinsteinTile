@@ -1,0 +1,95 @@
+name: Prune artifacts
+
+# Reclaims Actions storage. Artifacts count against the account quota (0.5 GB on
+# the free plan) until they expire, and an Electron installer is ~85 MB — a few
+# forgotten runs are enough to fill it.
+#
+# Run this manually to free space now; it also runs weekly so the quota does not
+# creep back up. Defaults to a dry run, because deleting build outputs should be
+# a decision rather than an accident.
+
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      max_age_days:
+        description: "Delete artifacts older than this many days"
+        type: string
+        default: "7"
+      dry_run:
+        description: "Only report what would be deleted"
+        type: boolean
+        default: true
+
+permissions:
+  actions: write
+
+jobs:
+  prune:
+    name: Prune old artifacts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Delete expired artifacts
+        uses: actions/github-script@v7
+        env:
+          MAX_AGE_DAYS: ${{ inputs.max_age_days || '2' }}
+          # The scheduled run is the one that keeps storage down, so it deletes.
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        with:
+          script: |
+            const maxAgeDays = Number(process.env.MAX_AGE_DAYS) || 2;
+            const dryRun = process.env.DRY_RUN === 'true';
+            const cutoff = Date.now() - maxAgeDays * 24 * 60 * 60 * 1000;
+
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 },
+            );
+
+            let totalBytes = 0;
+            let freedBytes = 0;
+            let deleted = 0;
+            const rows = [];
+
+            for (const artifact of artifacts) {
+              if (artifact.expired) continue;
+              totalBytes += artifact.size_in_bytes;
+
+              const age = Date.now() - new Date(artifact.created_at).getTime();
+              if (age < maxAgeDays * 24 * 60 * 60 * 1000) continue;
+
+              const mb = (artifact.size_in_bytes / 1e6).toFixed(1);
+              const days = (age / 86400000).toFixed(1);
+              rows.push(`| ${artifact.name} | ${mb} MB | ${days} d |`);
+              freedBytes += artifact.size_in_bytes;
+
+              if (!dryRun) {
+                await github.rest.actions.deleteArtifact({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  artifact_id: artifact.id,
+                });
+              }
+              deleted += 1;
+            }
+
+            const mb = (n) => `${(n / 1e6).toFixed(1)} MB`;
+            const summary = [
+              `## Artifact storage`,
+              ``,
+              `Live artifacts: **${artifacts.filter((a) => !a.expired).length}**, using **${mb(totalBytes)}**.`,
+              `Older than ${maxAgeDays} days: **${deleted}**, holding **${mb(freedBytes)}**.`,
+              ``,
+              dryRun
+                ? `Dry run — nothing was deleted. Re-run with \`dry_run\` unchecked to free the space.`
+                : `Deleted, freeing **${mb(freedBytes)}**. Remaining: **${mb(totalBytes - freedBytes)}**.`,
+            ];
+
+            if (rows.length > 0) {
+              summary.push(``, `| artifact | size | age |`, `| --- | --- | --- |`, ...rows);
+            }
+
+            await core.summary.addRaw(summary.join('\n')).write();
+            core.info(summary.join('\n'));

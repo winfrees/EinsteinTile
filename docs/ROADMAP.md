@@ -128,7 +128,17 @@ Releases are **version-driven**. Dispatch the workflow with a version such as
 commit, and publishes a release with both executables attached. Blank version
 means build only. Pushing a `v*` tag releases that tag instead.
 
-Five decisions worth recording:
+Six decisions worth recording:
+
+- **Artifacts are avoided, not merely trimmed.** Workflow artifacts count against
+  the free plan's 0.5 GB Actions storage; Release assets do not. Uploading two
+  ~85 MB Electron installers on every push filled the quota in roughly three
+  runs. Ordinary builds now package with `--dir` — enough to validate the
+  config, the generated icon and the asar file globs — and upload nothing;
+  releases publish directly from the build job rather than passing the
+  installers through an artifact to a second job, which had been storing a
+  redundant copy of both. `prune-artifacts.yml` reclaims whatever is already
+  stored and keeps it down.
 
 - **The version is resolved in its own job, before the build.** electron-builder
   takes `${version}` for artifact filenames from `apps/desktop/package.json`, so

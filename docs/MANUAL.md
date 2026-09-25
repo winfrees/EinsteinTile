@@ -1,0 +1,383 @@
+# EinsteinTile — player's manual
+
+A two-player abstract strategy game played on the **Hat**, the aperiodic
+monotile discovered in 2023. One shape, two hands, thirteen sides. You place
+tiles; you take your opponent's by surrounding them.
+
+This manual describes the game as it is actually built today. Where a rule is
+still unimplemented it says so.
+
+---
+
+## 1. The shape
+
+The Hat is a 13-sided polygon assembled from eight kites of the [3.4.6.4]
+Laves tiling. It has six sides of length √3, six of length 1, and one of
+length 2 — the signature the code uses to identify it.
+
+Two facts drive the whole game:
+
+- The Hat is **chiral**. Its mirror image cannot be rotated back onto it, so
+  tiles come in two hands: **right-handed** and **left-handed** (also called
+  *reflected*).
+- Every tiling of the plane by Hats **must** contain reflected tiles, at a
+  density of exactly 1 in φ⁴ ≈ 6.854. You cannot tile with one hand alone.
+
+That theorem is the reason the inventories are lopsided: **27 right-handed and
+4 left-handed tiles** per player by default. Left tiles are scarce because the
+mathematics makes them scarce, not because a designer decided so.
+
+Counting rotations and reflections there are **12 orientations**: rotations
+0°–300° in 60° steps, each in two hands.
+
+---
+
+## 2. Setting up
+
+```sh
+npm install
+npm test          # 53 tests, including a full re-derivation of the Hat
+npm run serve     # http://localhost:5173/apps/web/index.html
+```
+
+Or run the packaged Windows build from the Releases page — installer or
+portable executable, both unsigned, so SmartScreen warns on first run.
+
+**Board size** is chosen from the *Board* dropdown:
+
+| Setting | Radius | Feel |
+| --- | --- | --- |
+| small | 2 | quick, cramped, captures come fast |
+| medium | 3 | the engine default |
+| **large** | 4 | the app default — room to manoeuvre |
+
+Changing the board starts a new game.
+
+**Seats.** *Amber* moves first, *Teal* second. Either seat can be a human or
+one of three computer opponents (§7). Two humans is hot-seat; two computers is
+a demonstration you can watch.
+
+---
+
+## 3. A turn
+
+On your turn you place exactly one tile, or you pass.
+
+A placement is legal when both of these hold:
+
+1. **Free ground.** All eight kites the tile covers are inside the board and
+   unoccupied. Tiles never overlap and never hang off the edge.
+2. **Contact.** After the opening move, the tile must share at least one edge
+   with a tile already on the board — either player's. The first tile of the
+   game has nothing to touch and so may go anywhere.
+
+Placing a tile spends one from your inventory of that hand. When you have no
+tiles of a hand left, you cannot place that hand.
+
+**Passing** is always available. Two passes in a row end the game. So does a
+position in which neither player has any legal move at all — the engine detects
+that and stops rather than making you pass twice into a dead board.
+
+Passing does not have to be a concession: with the board nearly full and your
+last left-handed tile in hand, holding it can be better than spending it.
+
+---
+
+## 4. Capture
+
+The point of the game is to take enough of an opponent tile's perimeter that it
+changes sides.
+
+### The perimeter
+
+Each tile's boundary is divided into **slots**, one for every place another
+tile could sit against it. A slot is held by whichever player owns the tile on
+the far side. A slot is unheld if it faces empty ground, and unheld if it faces
+off the board.
+
+### Soft capture — the default
+
+An opponent tile falls to you when you hold **three quarters (75%) of its
+slots**.
+
+Only *your* edges count towards that fraction. The defender's own tiles, empty
+space and the board wall all count against you. That has a consequence worth
+stating plainly:
+
+> **Reinforcing your own threatened tile always helps, and can never hand it
+> over.** Adding your tile next to your own tile takes a slot away from the
+> attacker.
+
+This was not true of an earlier formulation, in which filling the last gap
+around your own tile completed the ring and captured it for the enemy. It is
+true now, and there is a regression test for it.
+
+### Conversion, and cascades
+
+A captured tile does not disappear. It **changes colour and stays on the
+board.** Every capture is therefore a two-tile swing: one off their count, one
+onto yours.
+
+Because the turned tile now belongs to you, it immediately counts towards the
+perimeters of its neighbours — so a single placement can start a **cascade**,
+flipping a chain of tiles in one move. The engine resolves cascades to a fixed
+point before the turn ends.
+
+### Strict capture — the historical rule
+
+The *Capture* dropdown also offers **strict**: every neighbour of a tile must
+be yours, with no gaps and no board wall.
+
+It essentially never fires. In measured self-play, 91% of tiles end up touching
+one of their own owner's tiles, and that alone makes them permanently immune.
+Captures per game under strict: **0.00**. It is kept for comparison, not for
+play.
+
+### The threshold
+
+The 75% share was chosen by sweeping it in the simulator:
+
+| `captureShare` | captures per game |
+| --- | --- |
+| 0.55 | 30.8 |
+| 0.75 | 2.6 |
+| 0.90 | 0.4 |
+
+Below about 0.65 the board churns and position stops mattering; above 0.85
+captures stop happening. You can move it yourself with `?share=0.7` in the URL
+or the Sandbox's *Share* field.
+
+---
+
+## 5. Scoring and winning
+
+| Quantity | How it is worked out |
+| --- | --- |
+| **Base score** | 10 points per tile you converted |
+| **Conversion bonus** | +5% of your base score per conversion |
+| **Final score** | base × (1 + 0.05 × conversions), rounded |
+| **Tiles held** | tiles currently your colour — the tiebreak |
+
+So conversions compound: two of them score 2 × 10 × 1.10 = 22, five score
+5 × 10 × 1.25 = 62.
+
+The game ends on two consecutive passes, or when nobody can move. The higher
+**final score** wins. Equal scores are broken by **tiles held**, which is a
+real measure under conversion, since taking a tile moves it from one column to
+the other. Equal on both is a draw.
+
+A game with no captures at all is therefore decided purely on tiles held —
+which usually means on who got more tiles down before the board filled.
+
+---
+
+## 6. Reading the screen
+
+**The board.** Your tile follows the cursor at all times. It snaps to the
+nearest legal position in your colour; when no legal position is within reach
+it floats free in grey. What you see is what gets placed — clicking places the
+previewed tile, so there is never a mismatch between preview and result.
+
+**Tile numbers.** Every placed tile carries its number, so the final position
+can be discussed and read back. Hovering a tile reports its owner, its hand,
+and how far along the way to capture it is.
+
+**Tiles under pressure** are outlined in warning red: thinly once an attacker
+holds 55% of their perimeter, heavily at 85%.
+
+**The orientation readout** sits in the top corner of the board. It draws the
+tile you are holding at its true orientation and states:
+
+- **Right-handed** / **Left-handed** — left-handed tiles are drawn in a paler
+  fill with a heavy outline, on the board and in the readout alike
+- the rotation in degrees, and **how many places this exact orientation fits**
+
+That last number is the one to watch. "0 fits" means rotating or flipping is
+required — not that the game is refusing a legal move.
+
+**Close to converting** lists the five tiles nearest to changing hands, at 50%
+or more, each with its number and percentage. It counts only the attacker's
+edges, so a tile that merely happens to be ringed by its own side never appears
+there.
+
+**Legal placements available** shows two numbers: how many placements exist in
+the orientation you are holding, and how many exist in all orientations
+together. If the first is 0 and the second is not, press <kbd>R</kbd>.
+
+---
+
+## 7. Controls
+
+| Control | Effect |
+| --- | --- |
+| move the mouse | the held tile follows and snaps to the nearest legal spot |
+| click | place the previewed tile |
+| <kbd>R</kbd> | rotate 60°, **skipping orientations that fit nowhere** |
+| <kbd>Shift</kbd>+<kbd>R</kbd> | rotate the other way |
+| <kbd>F</kbd> | switch hand — refused, with a message, when that hand is empty |
+| <kbd>U</kbd> | undo; against a computer this steps back over its reply too |
+| *Pass* | pass the turn |
+| *New game* | restart at the current settings |
+
+Two of those deserve a note, because both exist to stop the game *appearing* to
+forbid legal moves:
+
+- **R skips dead angles.** In a typical position roughly half of the twelve
+  orientations fit nowhere. Cycling blindly through them looked like the board
+  was full. R now always lands somewhere playable, and the readout shows the
+  true rotation so the jump is visible rather than mysterious.
+- **F refuses an empty hand.** There are only four left-handed tiles. Silently
+  entering a hand you cannot place from reads exactly like a bug.
+
+---
+
+## 8. Playing the computer
+
+Three strengths, set per seat:
+
+| Level | What it does |
+| --- | --- |
+| **easy** | plays a legal move at random |
+| **normal** | plays the best position after one move |
+| **deep** | searches a ply further, weighing the opponent's best reply |
+
+Measured at radius 4 under soft capture, **deep beats normal 75% of the time
+and easy 100%.** The *Speed* dropdown controls how long the computer pauses
+before moving — instant, fast, normal, slow — purely for watchability.
+
+The evaluation weighs, in descending order: captures available, pressure it can
+apply, its own exposure, left-handed tiles spent, and raw board presence. Threat
+terms are squared, so a tile at 90% matters much more than two at 45%.
+
+---
+
+## 9. Sandbox — running batches
+
+Set both seats to an AI and press play to watch a single game. To gather data
+instead, open **Sandbox** in the sidebar.
+
+Pick the two levels, the number of games, a seed, and any rule settings you want
+to vary — radius, capture share, rule, conversion mode, bonus, and both
+inventories. Tick *per-move data* to record every ply.
+
+Batches run in a Web Worker, so the page stays responsive and **Stop** takes
+effect immediately; a stopped run still reports and exports what it finished.
+The panel shows a progress bar, elapsed time, an estimate once the first game
+lands, and a running win tally. Expect roughly **3.9 s per game** for deep vs
+normal at radius 4, and **0.9 s** for normal vs normal.
+
+Results export three ways: **JSON** (setup, summary and every record), **CSV**
+(one row per game), and **per-move CSV** (one row per ply, when collected).
+
+Every run is reproducible: a game is fully determined by its setup and its seed,
+so a surprising result can be replayed exactly.
+
+The same harness runs on the command line:
+
+```sh
+npm run simulate -- --games 40 --a search --b greedy --radius 4
+npm run simulate -- --sweep share=0.65,0.7,0.75,0.8 --games 30
+npm run simulate -- --sweep mode=convert,remove --games 30 --out runs/
+npm run simulate -- --games 20 --moves --out runs/
+```
+
+A sweep varies one setting and prints the runs side by side:
+
+```
+captureShare   win A   ± s.e.   conv  placed  margin  leads   on pts
+0.65           50.0%    15.8%    4.0    31.0    29.8    0.0     8/10
+0.75           37.5%    17.1%    2.0    30.9     9.0    0.0     6/10
+0.85           44.4%    16.6%    1.0    31.7    11.0    0.0     7/10
+```
+
+The standard error is printed because at 20 games a 60% win rate is not
+evidence of much.
+
+---
+
+## 10. Settings from the query string
+
+For playtesting, the web app reads four parameters:
+
+```
+?right=27&left=4&radius=3&share=0.7
+```
+
+| Parameter | Range | Meaning |
+| --- | --- | --- |
+| `radius` | 1–6 | board size; the dropdown covers 2–4 |
+| `share` | 0–1 | fraction of perimeter needed to capture |
+| `right` | ≥ 0 | right-handed tiles per player |
+| `left` | ≥ 0 | left-handed tiles per player |
+
+`right` and `left` are read together: give either one and both are applied,
+with the default filling in for whichever you omitted.
+
+---
+
+## 11. Tactics
+
+**Attack from the outside in.** The board wall counts against you, so a tile
+against the rim is *harder* to take than one in the open, not easier. The
+juicy targets are tiles your opponent pushed into the middle.
+
+**Reinforce, don't retreat.** Because only the attacker's edges count, adding
+your own tile beside a threatened one directly reduces the fraction against it.
+A defensive placement is a real move, not a wasted tempo.
+
+**Watch for cascades.** Before placing, check what the tile you are about to
+turn is itself touching. A conversion that lands next to two more tiles at 60%
+can take all three.
+
+**Hoard the left hand.** Four tiles, and they are the only way into the H
+metatile — the only metatile that contains a reflected Hat. Even before
+order-*n* scoring exists (§12), left-handed tiles open placements no right-handed
+tile can reach, which matters most on a crowded board.
+
+**Count the fits.** "0 fits in this orientation, 43 in all" is the single most
+useful line on the screen. If you feel stuck, you are almost certainly holding
+a dead angle.
+
+**Passing is a move.** Two passes end the game. If you are ahead on tiles held
+and the only placements available would expose you, ending it is a legitimate
+win condition.
+
+---
+
+## 12. What is not built yet
+
+The manual describes a complete, playable game, but the design goes further:
+
+| Piece | State |
+| --- | --- |
+| Tier-1 legality (free kites + contact) | built |
+| Objective 1 — encirclement, soft capture, conversion | built |
+| Objective 2 — order-*n* structure scoring | **not built** |
+| Tier-2/3 legality (tiling-consistent placement) | **not built** |
+| The Spectre monotile | **not built** |
+| Physical interactive tiles | **not started** |
+
+Objective 2 — assembling a complete metatile (order 1), a supertile of
+metatiles (order 2), and so on — is the half of the design that makes the
+left-handed tiles score rather than merely enable. See
+[ROADMAP.md](ROADMAP.md) Phase 2.
+
+---
+
+## 13. Further reading
+
+| Document | Contents |
+| --- | --- |
+| [GEOMETRY.md](GEOMETRY.md) | the kite grid, exact ℤ[√3] coordinates, placements, adjacency, the substitution hierarchy |
+| [GAME-DESIGN.md](GAME-DESIGN.md) | full rules, legality tiers, the handedness economy, capture measurements, variants |
+| [ROADMAP.md](ROADMAP.md) | phased plan, architecture, benchmarks |
+| [HARDWARE.md](HARDWARE.md) | the path to physical tiles |
+| [../README.md](../README.md) | build, test, package, release |
+
+A closing note on the geometry: the Hat in this program was never transcribed
+from a paper. The code enumerates every eight-kite polyform, keeps those whose
+outline matches the published edge signature, and applies the theorem that
+defines the shape — it tiles the plane, and no tiling of it uses a single
+handedness. Exactly one candidate survives, and the test suite re-runs that
+derivation every time it is invoked. The tile you are playing with is the tile
+the mathematics produces.

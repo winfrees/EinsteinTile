@@ -1,0 +1,1233 @@
+<title>EinsteinTile Manual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:ital,wght@0,400..700;1,400..700&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+/* ---------------------------------------------------------------- tokens */
+:root {
+  --paper:   #f3f4f6;
+  --surface: #ffffff;
+  --plate:   #fbfbfc;
+  --ink:     #15181e;
+  --ink-2:   #39414d;
+  --muted:   #5f6875;
+  --rule:    #d8dce2;
+  --rule-2:  #e8eaee;
+
+  --amber:   #e0a341;
+  --amber-ink: #9c6512;
+  --teal:    #3f9bd4;
+  --teal-ink:  #1c6289;
+  --warn:    #c0432a;
+  --amber-soft: #f2cd8e;
+  --teal-soft:  #93c9e8;
+
+  --board:   #eceef1;
+  --board-line: #d3d8df;
+
+  --shadow: 0 1px 2px rgba(21, 24, 30, .05), 0 8px 24px -16px rgba(21, 24, 30, .35);
+
+  --display: "Familjen Grotesk", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --body: "Newsreader", ui-serif, Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:   #14161a;
+    --surface: #1c1f25;
+    --plate:   #191c22;
+    --ink:     #e6e8ec;
+    --ink-2:   #c3c9d2;
+    --muted:   #8b93a1;
+    --rule:    #2b3038;
+    --rule-2:  #23272e;
+
+    --amber-ink: #eab861;
+    --teal-ink:  #6fb6e0;
+    --warn:    #e2603f;
+
+    --board:   #23272e;
+    --board-line: #333944;
+
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -18px rgba(0,0,0,.9);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper:   #14161a;
+  --surface: #1c1f25;
+  --plate:   #191c22;
+  --ink:     #e6e8ec;
+  --ink-2:   #c3c9d2;
+  --muted:   #8b93a1;
+  --rule:    #2b3038;
+  --rule-2:  #23272e;
+
+  --amber-ink: #eab861;
+  --teal-ink:  #6fb6e0;
+  --warn:    #e2603f;
+
+  --board:   #23272e;
+  --board-line: #333944;
+
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 10px 30px -18px rgba(0,0,0,.9);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17.5px;
+  line-height: 1.62;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------------------------------------------------------------- masthead */
+.masthead {
+  border-bottom: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.masthead-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 76px 32px 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 20px 64px;
+  align-items: center;
+}
+
+.masthead-words {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.masthead-art { display: flex; flex-direction: column; gap: 10px; }
+.masthead-art svg { width: 100%; height: auto; display: block; }
+.masthead-art .cap {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .09em;
+  color: var(--muted);
+  text-align: right;
+}
+.masthead-art .tile-a { stroke: var(--surface); }
+.masthead-art .tile-b.refl { stroke: var(--teal); }
+
+@media (max-width: 900px) {
+  .masthead-inner {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 56px;
+    gap: 40px;
+  }
+  .masthead-art { max-width: 360px; }
+}
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.masthead h1 {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(44px, 8vw, 82px);
+  line-height: .96;
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+.masthead h1 em {
+  font-style: normal;
+  display: block;
+  font-weight: 400;
+  font-size: .42em;
+  letter-spacing: -.01em;
+  color: var(--muted);
+  margin-top: .3em;
+}
+
+.standfirst {
+  max-width: 30em;
+  margin: 0;
+  font-size: 20px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+
+.masthead-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 8px;
+  padding: 0;
+  list-style: none;
+}
+.masthead-facts li {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: .01em;
+  color: var(--ink-2);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------- shell */
+.shell {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 32px 96px;
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  gap: 56px;
+  align-items: start;
+}
+
+@media (max-width: 1020px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .contents { position: static; margin: 32px 0 0; }
+}
+
+/* ---------------------------------------------------------------- contents */
+.contents {
+  position: sticky;
+  top: 0;
+  padding: 40px 0;
+  max-height: 100vh;
+  overflow-y: auto;
+}
+.contents h2 {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+.contents ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.contents a {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 8px;
+  padding: 5px 8px 5px 0;
+  font-family: var(--display);
+  font-size: 14.5px;
+  line-height: 1.3;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 4px;
+  transition: color .12s ease;
+}
+.contents a span { font-family: var(--mono); font-size: 11.5px; padding-top: 2px; opacity: .7; }
+.contents a:hover, .contents a:focus-visible { color: var(--ink); }
+.contents a.here { color: var(--ink); font-weight: 600; }
+.contents a.here span { opacity: 1; color: var(--teal-ink); }
+
+/* ---------------------------------------------------------------- prose */
+main { padding: 40px 0 0; min-width: 0; }
+
+section { scroll-margin-top: 24px; padding: 26px 0 30px; }
+section + section { border-top: 1px solid var(--rule-2); }
+
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; }
+.sec-num {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal-ink);
+  letter-spacing: .04em;
+  padding-top: 2px;
+}
+h2.sec-title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: clamp(26px, 3.4vw, 34px);
+  letter-spacing: -.02em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -.005em;
+  margin: 30px 0 6px;
+  max-width: 34em;
+}
+
+p { max-width: 34em; margin: 0 0 1.05em; text-wrap: pretty; }
+p:last-child { margin-bottom: 0; }
+
+a { color: var(--teal-ink); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+
+ul.plain { max-width: 34em; padding-left: 1.1em; margin: 0 0 1.05em; }
+ul.plain li { margin-bottom: .4em; }
+
+strong { font-weight: 600; }
+em { font-style: italic; }
+
+.pull {
+  max-width: 32em;
+  margin: 26px 0;
+  padding: 2px 0 2px 20px;
+  border-left: 2px solid var(--amber);
+  font-size: 19px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.aside {
+  max-width: 34em;
+  margin: 24px 0;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  font-size: 16px;
+}
+.aside p { max-width: none; font-size: inherit; }
+.aside .label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+kbd {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 3px 6px 4px;
+  border: 1px solid var(--rule);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: .82em;
+  background: var(--surface);
+  border: 1px solid var(--rule-2);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+pre {
+  margin: 0 0 1.05em;
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow-x: auto;
+}
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+/* ---------------------------------------------------------------- tables */
+.table-wrap { overflow-x: auto; margin: 0 0 1.15em; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 380px;
+  font-family: var(--display);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  text-align: left;
+  padding: 9px 16px 9px 0;
+  border-bottom: 1px solid var(--rule-2);
+  vertical-align: top;
+}
+thead th {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 7px;
+}
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+td.num, th.num { font-family: var(--mono); font-size: 13.5px; white-space: nowrap; }
+tbody th { font-weight: 600; white-space: nowrap; }
+tr.pick td, tr.pick th { color: var(--ink); }
+tr.pick td.num { color: var(--amber-ink); font-weight: 600; }
+.dim { color: var(--muted); }
+
+/* ---------------------------------------------------------------- plates */
+figure {
+  margin: 30px 0;
+  padding: 0;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+}
+figure .plate-body { padding: 22px; }
+figcaption {
+  padding: 13px 22px 15px;
+  border-top: 1px solid var(--rule-2);
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+figcaption b { color: var(--ink-2); font-weight: 600; }
+
+/* orientation plate */
+.orients {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) { .orients { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.orient {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.orient svg { width: 100%; height: auto; display: block; }
+/* This plate teaches handedness, not ownership, so both rows are one colour:
+   solid for right-handed, pale-with-an-outline for reflected — the same
+   distinction the board uses within each player's colour. */
+.orient .hand-r { fill: var(--amber); }
+.orient .hand-l { fill: var(--amber-soft); stroke: var(--amber); stroke-width: 2; }
+.orient .tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .06em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.hand-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.hand-row:not(:first-child) { margin-top: 22px; }
+.hand-row .h {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.hand-row .bar { flex: 1; height: 1px; background: var(--rule); }
+.hand-row .count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+/* board figures */
+.boards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+@media (max-width: 620px) { .boards { grid-template-columns: minmax(0, 1fr); } }
+.board-fig { display: flex; flex-direction: column; gap: 8px; }
+.board-fig svg { width: 100%; height: auto; display: block; }
+.board-fig .step {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.board-fig .step b { color: var(--ink-2); font-weight: 500; letter-spacing: .04em; text-transform: none; }
+
+.tile-a { fill: var(--amber); stroke: var(--plate); stroke-width: .12; }
+.tile-b { fill: var(--teal);  stroke: var(--plate); stroke-width: .12; }
+.tile-a.refl { fill: var(--amber-soft); stroke: var(--amber); stroke-width: .3; }
+.tile-b.refl { fill: var(--teal-soft);  stroke: var(--teal);  stroke-width: .3; }
+.tile-mark { fill: none; stroke: var(--warn); stroke-width: .55; }
+.board-bg { fill: var(--board); stroke: var(--board-line); stroke-width: .3; }
+/* Tile fills are the game's own colours and do not change with the theme, so
+   the number sitting on them is a fixed dark rather than a theme token. */
+.tile-id {
+  font-family: var(--mono);
+  font-weight: 600;
+  fill: #15181e;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+/* legend */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 16px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i {
+  width: 13px; height: 13px; border-radius: 2px; display: inline-block;
+}
+.legend i.a { background: var(--amber); }
+.legend i.b { background: var(--teal); }
+.legend i.r { background: var(--teal-soft); border: 1.5px solid var(--teal); }
+.legend i.w { background: none; border: 1.5px solid var(--warn); }
+
+/* ---------------------------------------------------------------- status */
+.status-grid {
+  display: grid;
+  gap: 1px;
+  background: var(--rule-2);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 24px 0;
+}
+.status-grid div {
+  background: var(--surface);
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-family: var(--display);
+  font-size: 15px;
+}
+.status-grid .state {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.status-grid .built { color: var(--teal-ink); }
+.status-grid .todo  { color: var(--muted); }
+
+/* ---------------------------------------------------------------- footer */
+footer {
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+.footer-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 32px 56px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.footer-inner p { max-width: 40em; font-size: 16px; color: var(--muted); margin: 0; }
+.footer-inner .mark {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -.01em;
+  color: var(--ink);
+}
+
+:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+html { scroll-behavior: smooth; }
+</style>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div class="masthead-words">
+      <p class="eyebrow">Two players · one shape · thirteen sides</p>
+      <h1>EinsteinTile<em>Player's manual</em></h1>
+      <p class="standfirst">
+        An abstract strategy game on the Hat — the aperiodic monotile found in
+        2023. You place tiles; you take your opponent's by surrounding them. The
+        shape's own mathematics sets the terms.
+      </p>
+      <ul class="masthead-facts">
+        <li>27 right · 4 left</li>
+        <li>12 orientations</li>
+        <li>capture at 75%</li>
+        <li>board radius 4</li>
+      </ul>
+    </div>
+    <div class="masthead-art">
+      <svg viewBox="__PATCH_VB__" role="img"
+           aria-label="A patch of __PATCH_TOTAL__ Hat tiles fitted together without gaps; __PATCH_REFLECTED__ of them are reflected.">
+        __PATCH__
+      </svg>
+      <span class="cap">__PATCH_TOTAL__ Hats packed by the solver · the __PATCH_REFLECTED__ reflected picked out</span>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="contents" aria-label="Contents">
+    <h2>Contents</h2>
+    <ol>
+      <li><a href="#shape"><span>01</span>The shape</a></li>
+      <li><a href="#setup"><span>02</span>Setting up</a></li>
+      <li><a href="#turn"><span>03</span>A turn</a></li>
+      <li><a href="#capture"><span>04</span>Capture</a></li>
+      <li><a href="#scoring"><span>05</span>Scoring and winning</a></li>
+      <li><a href="#screen"><span>06</span>Reading the screen</a></li>
+      <li><a href="#controls"><span>07</span>Controls</a></li>
+      <li><a href="#computer"><span>08</span>Playing the computer</a></li>
+      <li><a href="#sandbox"><span>09</span>Sandbox</a></li>
+      <li><a href="#settings"><span>10</span>Settings</a></li>
+      <li><a href="#tactics"><span>11</span>Tactics</a></li>
+      <li><a href="#unbuilt"><span>12</span>Not built yet</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <!-- 1 --------------------------------------------------------------- -->
+    <section id="shape">
+      <div class="sec-head"><span class="sec-num">01</span><h2 class="sec-title">The shape</h2></div>
+
+      <p>
+        The Hat is a 13-sided polygon assembled from eight kites of the
+        [3.4.6.4] Laves tiling. Six of its sides have length √3, six have
+        length 1, and one has length 2 — the signature the program uses to
+        pick it out from every other eight-kite shape.
+      </p>
+
+      <p>Two facts about it drive the whole game.</p>
+
+      <ul class="plain">
+        <li>
+          The Hat is <strong>chiral</strong>. Its mirror image cannot be rotated
+          back onto it, so tiles come in two hands: <strong>right-handed</strong>
+          and <strong>left-handed</strong> — also called <em>reflected</em>.
+        </li>
+        <li>
+          Every tiling of the plane by Hats <strong>must</strong> contain
+          reflected tiles, at a density of exactly 1 in φ⁴ ≈ 6.854. There is no
+          tiling that uses one hand alone.
+        </li>
+      </ul>
+
+      <p class="pull">
+        That theorem is why the inventories are lopsided: <strong>27 right-handed
+        and 4 left-handed tiles</strong> each. Left tiles are scarce because the
+        mathematics makes them scarce, not because a designer decided so.
+      </p>
+
+      <figure>
+        <div class="plate-body">
+          <div class="hand-row">
+            <span class="h">Right-handed</span><span class="bar"></span>
+            <span class="count">0°–300°</span>
+          </div>
+          <div class="orients">__ORIENT_R__</div>
+          <div class="hand-row">
+            <span class="h">Left-handed · reflected</span><span class="bar"></span>
+            <span class="count">0°–300°</span>
+          </div>
+          <div class="orients">__ORIENT_L__</div>
+        </div>
+        <figcaption>
+          <b>The twelve orientations.</b> Six rotations in 60° steps, each in two
+          hands. One colour throughout, because on the board colour means
+          <em>owner</em>: what marks a tile as left-handed is the paler fill and
+          the heavy outline, within whichever player's colour it belongs to.
+          Every outline here is generated from the program's own derived
+          geometry, not drawn by hand.
+        </figcaption>
+      </figure>
+    </section>
+
+    <!-- 2 --------------------------------------------------------------- -->
+    <section id="setup">
+      <div class="sec-head"><span class="sec-num">02</span><h2 class="sec-title">Setting up</h2></div>
+
+      <pre><code>npm install
+npm test          # 53 tests, including a full re-derivation of the Hat
+npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
+
+      <p>
+        Or run the packaged Windows build from the Releases page — installer or
+        portable executable. Both are unsigned, so SmartScreen warns on first
+        run.
+      </p>
+
+      <h3>Board size</h3>
+      <p>Chosen from the <em>Board</em> dropdown. Changing it starts a new game.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Setting</th><th class="num">Radius</th><th>Feel</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>small</th><td class="num">2</td><td>quick and cramped; captures come fast</td></tr>
+            <tr><th>medium</th><td class="num">3</td><td>the engine's own default</td></tr>
+            <tr class="pick"><th>large</th><td class="num">4</td><td>the app default — room to manoeuvre</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Seats</h3>
+      <p>
+        <strong>Amber</strong> moves first, <strong>Teal</strong> second. Either
+        seat can be a human or one of three computer opponents. Two humans is
+        hot-seat; two computers is a demonstration you can watch.
+      </p>
+    </section>
+
+    <!-- 3 --------------------------------------------------------------- -->
+    <section id="turn">
+      <div class="sec-head"><span class="sec-num">03</span><h2 class="sec-title">A turn</h2></div>
+
+      <p>On your turn you place exactly one tile, or you pass.</p>
+
+      <p>A placement is legal when both of these hold:</p>
+
+      <ul class="plain">
+        <li>
+          <strong>Free ground.</strong> All eight kites the tile covers are
+          inside the board and unoccupied. Tiles never overlap and never hang
+          off the edge.
+        </li>
+        <li>
+          <strong>Contact.</strong> After the opening move, the tile must share
+          at least one edge with a tile already on the board — either player's.
+          The first tile of the game has nothing to touch, so it may go
+          anywhere.
+        </li>
+      </ul>
+
+      <p>
+        Placing a tile spends one from your inventory of that hand. With no
+        tiles of a hand left, you cannot place that hand.
+      </p>
+
+      <h3>Passing</h3>
+      <p>
+        Passing is always available. Two passes in a row end the game. So does a
+        position in which neither player has any legal move at all — the engine
+        detects that and stops, rather than making you pass twice into a dead
+        board.
+      </p>
+      <p>
+        Passing is not necessarily a concession. With the board nearly full and
+        your last left-handed tile in hand, holding it can beat spending it.
+      </p>
+    </section>
+
+    <!-- 4 --------------------------------------------------------------- -->
+    <section id="capture">
+      <div class="sec-head"><span class="sec-num">04</span><h2 class="sec-title">Capture</h2></div>
+
+      <p>
+        The point of the game is to take enough of an opponent tile's perimeter
+        that it changes sides.
+      </p>
+
+      <h3>The perimeter</h3>
+      <p>
+        Each tile's boundary is divided into <strong>slots</strong>, one for
+        every place another tile could sit against it. A slot is held by
+        whichever player owns the tile on the far side. It is unheld if it faces
+        empty ground, and unheld if it faces off the board.
+      </p>
+
+      <h3>Soft capture — the default</h3>
+      <p>
+        An opponent's tile falls to you when you hold
+        <strong>three quarters of its slots</strong>. Only <em>your</em> edges
+        count towards that fraction: the defender's own tiles, empty space and
+        the board wall all count against you.
+      </p>
+
+      <p class="pull">
+        Reinforcing your own threatened tile always helps, and can never hand it
+        over. Putting your tile beside your own takes a slot away from the
+        attacker.
+      </p>
+
+      <p>
+        That was not true of an earlier formulation, in which filling the last
+        gap around your own tile completed the ring and captured it for the
+        enemy. It is true now, and there is a regression test holding it in
+        place.
+      </p>
+
+      <h3>Conversion, and cascades</h3>
+      <p>
+        A captured tile does not disappear. It <strong>changes colour and stays
+        on the board</strong>, so every capture is a two-tile swing: one off
+        their count, one onto yours.
+      </p>
+      <p>
+        Because the turned tile now belongs to you, it immediately counts
+        towards its own neighbours' perimeters — so a single placement can start
+        a <strong>cascade</strong>. The engine resolves cascades to a fixed
+        point before the turn ends.
+      </p>
+
+      <figure>
+        <div class="plate-body">
+          <div class="boards">
+            <div class="board-fig">
+              <span class="step">Before · <b>Teal to place</b></span>
+              <svg viewBox="__BOARD_VB__" role="img"
+                   aria-label="The position before the move. Teal holds __TILE_5_WAS__ of the __TILE_5_TOTAL__ perimeter slots of Amber's tile __TILE_5__, and __TILE_7_WAS__ of __TILE_7_TOTAL__ around tile __TILE_7__ — both short of the three quarters needed.">
+                __BOARD_BEFORE__
+              </svg>
+            </div>
+            <div class="board-fig">
+              <span class="step">After · <b>one move, two conversions</b></span>
+              <svg viewBox="__BOARD_VB__" role="img"
+                   aria-label="The position after the move. Teal's new left-handed tile __PLACED__ has converted Amber's tiles __TILE_5__ and __TILE_7__, both now teal.">
+                __BOARD_AFTER__
+              </svg>
+            </div>
+          </div>
+          <div class="legend">
+            <span><i class="a"></i>Amber</span>
+            <span><i class="b"></i>Teal</span>
+            <span><i class="r"></i>left-handed</span>
+            <span><i class="w"></i>the two tiles that turn</span>
+          </div>
+        </div>
+        <figcaption>
+          <b>A cascade, from a real game.</b> Teal places tile&nbsp;__PLACED__ —
+          a left-handed one. That alone takes Amber's tile&nbsp;__TILE_5__ from
+          __TILE_5_WAS__ of its __TILE_5_TOTAL__ slots to __TILE_5_NOW__ of
+          __TILE_5_TOTAL__, past the three-quarter line, so it turns teal. Now
+          teal, tile&nbsp;__TILE_5__ pushes tile&nbsp;__TILE_7__ — stuck at
+          __TILE_7_NOW__ of __TILE_7_TOTAL__ through the placement itself — over
+          the line in turn. Two tiles for one placement, and a four-tile swing on
+          the board.
+        </figcaption>
+      </figure>
+
+      <h3>Strict capture — the historical rule</h3>
+      <p>
+        The <em>Capture</em> dropdown also offers <strong>strict</strong>: every
+        neighbour of a tile must be yours, with no gaps and no board wall.
+      </p>
+      <p>
+        It essentially never fires. In measured self-play, 91% of tiles end up
+        touching one of their own owner's tiles, and that alone makes them
+        permanently immune. Captures per game under strict: <strong>0.00</strong>.
+        It is kept for comparison, not for play.
+      </p>
+
+      <h3>Where the threshold came from</h3>
+      <p>The 75% share was chosen by sweeping it in the simulator.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th class="num">captureShare</th><th class="num">Captures / game</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">0.55</td><td class="num">30.8</td><td class="dim">the board churns; position stops mattering</td></tr>
+            <tr class="pick"><td class="num">0.75</td><td class="num">2.6</td><td>rare, weighty, and worth playing towards</td></tr>
+            <tr><td class="num">0.90</td><td class="num">0.4</td><td class="dim">captures effectively stop happening</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        You can move it yourself with <code>?share=0.7</code> in the URL, or from
+        the Sandbox's <em>Share</em> field.
+      </p>
+    </section>
+
+    <!-- 5 --------------------------------------------------------------- -->
+    <section id="scoring">
+      <div class="sec-head"><span class="sec-num">05</span><h2 class="sec-title">Scoring and winning</h2></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Quantity</th><th>How it is worked out</th></tr>
+          </thead>
+          <tbody>
+            <tr><th>Base score</th><td class="num">10 points per tile you converted</td></tr>
+            <tr><th>Conversion bonus</th><td class="num">+5% of base, per conversion</td></tr>
+            <tr><th>Final score</th><td class="num">base × (1 + 0.05 × conversions), rounded</td></tr>
+            <tr><th>Tiles held</th><td>tiles currently your colour — the tiebreak</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Conversions compound. Two of them score 2 × 10 × 1.10 = <strong>22</strong>;
+        five score 5 × 10 × 1.25 = <strong>62</strong>.
+      </p>
+
+      <p>
+        The game ends on two consecutive passes, or when nobody can move. The
+        higher <strong>final score</strong> wins. Equal scores are broken by
+        <strong>tiles held</strong> — a real measure under conversion, since
+        taking a tile moves it from one column to the other. Equal on both is a
+        draw.
+      </p>
+
+      <div class="aside">
+        <span class="label">Worth knowing</span>
+        <p>
+          A game with no captures at all is decided purely on tiles held, which
+          usually means on who got more tiles down before the board filled. On a
+          small board that is a common way for a game to finish.
+        </p>
+      </div>
+    </section>
+
+    <!-- 6 --------------------------------------------------------------- -->
+    <section id="screen">
+      <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Reading the screen</h2></div>
+
+      <h3>The board</h3>
+      <p>
+        Your tile follows the cursor at all times. It snaps to the nearest legal
+        position in your colour; when no legal position is within reach it
+        floats free in grey. What you see is what gets placed — clicking places
+        the previewed tile, so preview and result never disagree.
+      </p>
+
+      <h3>Tile numbers</h3>
+      <p>
+        Every placed tile carries its number, so a finished position can be read
+        back and talked about. Hovering a tile reports its owner, its hand, and
+        how far along the way to capture it is.
+      </p>
+
+      <h3>Tiles under pressure</h3>
+      <p>
+        Outlined in warning red: thinly once an attacker holds 55% of the
+        perimeter, heavily at 85%.
+      </p>
+
+      <h3>The orientation readout</h3>
+      <p>
+        In the top corner of the board. It draws the tile you are holding at its
+        true orientation and states:
+      </p>
+      <ul class="plain">
+        <li><strong>Right-handed</strong> or <strong>Left-handed</strong>;</li>
+        <li>the rotation in degrees;</li>
+        <li>and <strong>how many places this exact orientation fits</strong>.</li>
+      </ul>
+      <p>
+        That last number is the one to watch. <em>0 fits</em> means rotating or
+        flipping is required — not that the game is refusing a legal move.
+      </p>
+
+      <h3>Close to converting</h3>
+      <p>
+        Lists the five tiles nearest to changing hands, at 50% or more, each with
+        its number and percentage. It counts only the attacker's edges, so a tile
+        that merely happens to be ringed by its own side never appears there.
+      </p>
+
+      <h3>Legal placements available</h3>
+      <p>
+        Two numbers: how many placements exist in the orientation you are
+        holding, and how many exist across all orientations. If the first is 0
+        and the second is not, press <kbd>R</kbd>.
+      </p>
+    </section>
+
+    <!-- 7 --------------------------------------------------------------- -->
+    <section id="controls">
+      <div class="sec-head"><span class="sec-num">07</span><h2 class="sec-title">Controls</h2></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Control</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><th>move the mouse</th><td>the held tile follows and snaps to the nearest legal spot</td></tr>
+            <tr><th>click</th><td>place the previewed tile</td></tr>
+            <tr><th><kbd>R</kbd></th><td>rotate 60°, <strong>skipping orientations that fit nowhere</strong></td></tr>
+            <tr><th><kbd>Shift</kbd>&nbsp;<kbd>R</kbd></th><td>rotate the other way</td></tr>
+            <tr><th><kbd>F</kbd></th><td>switch hand — refused, with a message, when that hand is empty</td></tr>
+            <tr><th><kbd>U</kbd></th><td>undo; against a computer this steps back over its reply too</td></tr>
+            <tr><th>Pass</th><td>pass the turn</td></tr>
+            <tr><th>New game</th><td>restart at the current settings</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Two of those exist specifically to stop the game <em>appearing</em> to
+        forbid legal moves.
+      </p>
+
+      <ul class="plain">
+        <li>
+          <strong>R skips dead angles.</strong> In a typical position roughly
+          half of the twelve orientations fit nowhere. Cycling blindly through
+          them looked like the board was full. R now always lands somewhere
+          playable, and the readout shows the true rotation, so the jump is
+          visible rather than mysterious.
+        </li>
+        <li>
+          <strong>F refuses an empty hand.</strong> There are only four
+          left-handed tiles. Silently entering a hand you cannot place from reads
+          exactly like a bug.
+        </li>
+      </ul>
+    </section>
+
+    <!-- 8 --------------------------------------------------------------- -->
+    <section id="computer">
+      <div class="sec-head"><span class="sec-num">08</span><h2 class="sec-title">Playing the computer</h2></div>
+
+      <p>Three strengths, set per seat.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Level</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><th>easy</th><td>plays a legal move at random</td></tr>
+            <tr><th>normal</th><td>plays the best position after one move</td></tr>
+            <tr><th>deep</th><td>searches a ply further, weighing the opponent's best reply</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Measured at radius 4 under soft capture, <strong>deep beats normal 75%
+        of the time and easy 100%</strong>. The <em>Speed</em> dropdown controls
+        how long the computer pauses before moving — instant, fast, normal,
+        slow — purely for watchability.
+      </p>
+
+      <p>
+        The evaluation weighs, in descending order: captures available, pressure
+        it can apply, its own exposure, left-handed tiles spent, and raw board
+        presence. Threat terms are squared, so one tile at 90% matters much more
+        than two at 45%.
+      </p>
+    </section>
+
+    <!-- 9 --------------------------------------------------------------- -->
+    <section id="sandbox">
+      <div class="sec-head"><span class="sec-num">09</span><h2 class="sec-title">Sandbox — running batches</h2></div>
+
+      <p>
+        Set both seats to an AI to watch a single game play itself. To gather
+        data instead, open <strong>Sandbox</strong> in the sidebar.
+      </p>
+
+      <p>
+        Pick the two levels, the number of games, a seed, and any rule settings
+        you want to vary — radius, capture share, rule, conversion mode, bonus,
+        and both inventories. Tick <em>per-move data</em> to record every ply.
+      </p>
+
+      <p>
+        Batches run in a Web Worker, so the page stays responsive and
+        <strong>Stop</strong> takes effect immediately; a stopped run still
+        reports and exports what it finished. The panel shows a progress bar,
+        elapsed time, an estimate once the first game lands, and a running win
+        tally. Expect roughly <strong>3.9&nbsp;s per game</strong> for deep vs
+        normal at radius 4, and <strong>0.9&nbsp;s</strong> for normal vs normal.
+      </p>
+
+      <p>
+        Results export three ways: <strong>JSON</strong> (setup, summary and
+        every record), <strong>CSV</strong> (one row per game), and
+        <strong>per-move CSV</strong> (one row per ply, when collected). Every
+        run is reproducible: a game is fully determined by its setup and its
+        seed, so a surprising result can be replayed exactly.
+      </p>
+
+      <h3>On the command line</h3>
+      <pre><code>npm run simulate -- --games 40 --a search --b greedy --radius 4
+npm run simulate -- --sweep share=0.65,0.7,0.75,0.8 --games 30
+npm run simulate -- --sweep mode=convert,remove --games 30 --out runs/
+npm run simulate -- --games 20 --moves --out runs/</code></pre>
+
+      <p>A sweep varies one setting and prints the runs side by side:</p>
+
+      <pre><code>captureShare   win A   ± s.e.   conv  placed  margin  leads   on pts
+0.65           50.0%    15.8%    4.0    31.0    29.8    0.0     8/10
+0.75           37.5%    17.1%    2.0    30.9     9.0    0.0     6/10
+0.85           44.4%    16.6%    1.0    31.7    11.0    0.0     7/10</code></pre>
+
+      <p>
+        The standard error is printed because at 20 games a 60% win rate is not
+        evidence of much.
+      </p>
+    </section>
+
+    <!-- 10 -------------------------------------------------------------- -->
+    <section id="settings">
+      <div class="sec-head"><span class="sec-num">10</span><h2 class="sec-title">Settings from the query string</h2></div>
+
+      <p>For playtesting, the web app reads four parameters:</p>
+
+      <pre><code>?right=27&amp;left=4&amp;radius=3&amp;share=0.7</code></pre>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Parameter</th><th class="num">Range</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><th><code>radius</code></th><td class="num">1–6</td><td>board size; the dropdown covers 2–4</td></tr>
+            <tr><th><code>share</code></th><td class="num">0–1</td><td>fraction of perimeter needed to capture</td></tr>
+            <tr><th><code>right</code></th><td class="num">≥ 0</td><td>right-handed tiles per player</td></tr>
+            <tr><th><code>left</code></th><td class="num">≥ 0</td><td>left-handed tiles per player</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        <code>right</code> and <code>left</code> are read together: give either
+        one and both are applied, with the default filling in for whichever you
+        omitted.
+      </p>
+    </section>
+
+    <!-- 11 -------------------------------------------------------------- -->
+    <section id="tactics">
+      <div class="sec-head"><span class="sec-num">11</span><h2 class="sec-title">Tactics</h2></div>
+
+      <h3>Attack from the outside in</h3>
+      <p>
+        The board wall counts against you, so a tile against the rim is
+        <em>harder</em> to take than one in the open, not easier. The juicy
+        targets are the tiles your opponent pushed into the middle.
+      </p>
+
+      <h3>Reinforce, don't retreat</h3>
+      <p>
+        Because only the attacker's edges count, adding your own tile beside a
+        threatened one directly reduces the fraction against it. A defensive
+        placement is a real move, not a wasted tempo.
+      </p>
+
+      <h3>Watch for cascades</h3>
+      <p>
+        Before placing, check what the tile you are about to turn is itself
+        touching. A conversion that lands next to two more tiles at 60% can take
+        all three.
+      </p>
+
+      <h3>Hoard the left hand</h3>
+      <p>
+        Four tiles, and they are the only way into the H metatile — the one
+        metatile that contains a reflected Hat. Even before order-<em>n</em>
+        scoring exists, left-handed tiles open placements no right-handed tile
+        can reach, which matters most on a crowded board.
+      </p>
+
+      <h3>Count the fits</h3>
+      <p>
+        <em>0 in this orientation · 43 in all</em> is the single most useful line
+        on the screen. If you feel stuck, you are almost certainly holding a dead
+        angle.
+      </p>
+
+      <h3>Passing is a move</h3>
+      <p>
+        Two passes end the game. If you are ahead on tiles held and every
+        available placement would expose you, ending it is a legitimate way to
+        win.
+      </p>
+    </section>
+
+    <!-- 12 -------------------------------------------------------------- -->
+    <section id="unbuilt">
+      <div class="sec-head"><span class="sec-num">12</span><h2 class="sec-title">What is not built yet</h2></div>
+
+      <p>
+        This manual describes a complete, playable game. The design goes
+        further.
+      </p>
+
+      <div class="status-grid">
+        <div><span>Tier-1 legality — free kites and contact</span><span class="state built">built</span></div>
+        <div><span>Objective 1 — encirclement, soft capture, conversion</span><span class="state built">built</span></div>
+        <div><span>Objective 2 — order-<em>n</em> structure scoring</span><span class="state todo">not built</span></div>
+        <div><span>Tier-2/3 legality — tiling-consistent placement</span><span class="state todo">not built</span></div>
+        <div><span>The Spectre monotile</span><span class="state todo">not built</span></div>
+        <div><span>Physical interactive tiles</span><span class="state todo">not started</span></div>
+      </div>
+
+      <p>
+        Objective 2 — assembling a complete metatile (order 1), a supertile of
+        metatiles (order 2), and so on — is the half of the design that would
+        make left-handed tiles <em>score</em> rather than merely enable.
+      </p>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  <div class="footer-inner">
+    <p>
+      A closing note on the geometry. The Hat in this program was never
+      transcribed from a paper. The code enumerates every eight-kite polyform,
+      keeps those whose outline matches the published edge signature, and then
+      applies the theorem that defines the shape — it tiles the plane, and no
+      tiling of it uses a single handedness. Exactly one candidate survives, and
+      the test suite re-runs that derivation every time it is invoked. Every
+      outline on this page came out of that derivation. The tile you are playing
+      with is the tile the mathematics produces.
+    </p>
+    <span class="mark">EinsteinTile</span>
+  </div>
+</footer>
+
+<script>
+// Mark the section currently in view in the contents rail. Purely an aid to
+// orientation in a long document; the rail works without it.
+(function () {
+  var links = Array.prototype.slice.call(document.querySelectorAll(".contents a"));
+  var byId = {};
+  links.forEach(function (a) { byId[a.getAttribute("href").slice(1)] = a; });
+
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      links.forEach(function (a) { a.classList.remove("here"); });
+      var a = byId[entry.target.id];
+      if (a) a.classList.add("here");
+    });
+  }, { rootMargin: "-10% 0px -75% 0px", threshold: 0 });
+
+  document.querySelectorAll("main section").forEach(function (s) { observer.observe(s); });
+})();
+</script>
