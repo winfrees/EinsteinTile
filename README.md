@@ -91,7 +91,7 @@ Run the **Desktop build** workflow from the Actions tab and enter a version:
 
 | Input | Effect |
 | --- | --- |
-| `version` | e.g. `1.2.0`, `1.2.0-rc.1`, or `v1.2.0`. Leave blank to build without releasing. |
+| `version` | A version that has **not** been released yet, e.g. `1.4.0`, `1.4.0-rc.1`, or `v1.4.0`. Leave blank to build without releasing. |
 | `prerelease` | Marks the GitHub Release as a pre-release. |
 | `draft` | Creates the release as a draft. |
 
@@ -100,18 +100,22 @@ match the release; the workflow then creates tag `v<version>` at the built
 commit and publishes a release carrying all four binaries:
 
 ```
-EinsteinTile-Setup-1.2.0.exe            Windows installer
-EinsteinTile-1.2.0-portable.exe         Windows, no install needed
-EinsteinTile-1.2.0-x86_64.AppImage      Linux / Steam Deck, single file
-EinsteinTile-1.2.0-linux-x64.tar.gz     Linux, unpacked
+EinsteinTile-Setup-1.4.0.exe            Windows installer
+EinsteinTile-1.4.0-portable.exe         Windows, no install needed
+EinsteinTile-1.4.0-x86_64.AppImage      Linux / Steam Deck, single file
+EinsteinTile-1.4.0-linux-x64.tar.gz     Linux, unpacked
 ```
 
 Both platform legs publish to the same tag. Whichever finishes first creates the
 release and the other appends its files to it.
 
-It refuses to run if the tag already exists, rather than silently replacing an
-existing release. Pushing a `v*` tag directly also releases, using that tag as
-the version.
+It refuses to run if the tag already exists, rather than silently replacing a
+published release — and when it refuses it reports the latest released version
+and suggests the next patch and minor, so you do not have to go and look. Check
+[the releases page](https://github.com/winfrees/EinsteinTile/releases) for where
+the numbering currently stands.
+
+Pushing a `v*` tag directly also releases, using that tag as the version.
 
 The desktop shell is Electron, kept in `apps/desktop` **outside** the root
 install so that `npm install` at the root stays small — the core packages have
