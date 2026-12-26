@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, e.g. 1.2.0 (blank = build only, no release)"
+        description: "New release version, above the latest tag (blank = build only, no release)"
         required: false
         type: string
       prerelease:
@@ -100,16 +100,55 @@ jobs:
 
       # Refuse to quietly overwrite an existing release. A tag push is exempt,
       # since there the tag necessarily already exists.
+      #
+      # When it does refuse, it says what the project is actually on and what
+      # to type instead. Being told only "choose a new version" means going off
+      # to the tags page to find out which ones are spent, and the version most
+      # likely to be reached for is the one in the documentation — which is a
+      # real, long-since-released tag.
       - name: Check the tag is free
         if: steps.resolve.outputs.release == 'true' && github.ref_type != 'tag'
         run: |
           set -euo pipefail
           tag="${{ steps.resolve.outputs.tag }}"
-          if git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
-            echo "::error::Tag ${tag} already exists. Choose a new version, or delete the tag first."
-            exit 1
+
+          # Highest existing release tag. -V sorts by version, so v1.3.10 lands
+          # above v1.3.6 rather than below it as a plain sort would have it.
+          latest="$(git ls-remote --tags --refs origin 'refs/tags/v*' \
+            | sed 's#.*refs/tags/##' | sort -V | tail -1)"
+
+          if ! git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "Tag ${tag} is available. Latest released: ${latest:-none}."
+            echo "Releasing **${tag}**; latest before this was **${latest:-none}**." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          echo "Tag ${tag} is available."
+
+          # Taken. Work out what to suggest from the highest tag, not from the
+          # one that was asked for — asking for 1.2.0 when 1.3.6 exists should
+          # point at 1.3.7, not 1.2.1.
+          core="${latest#v}"
+          core="${core%%-*}"
+          next_patch="$(awk -F. '{printf "%d.%d.%d", $1, $2, $3 + 1}' <<<"${core:-0.0.0}")"
+          next_minor="$(awk -F. '{printf "%d.%d.0", $1, $2 + 1}' <<<"${core:-0.0.0}")"
+
+          echo "::error::Tag ${tag} already exists, so this run would overwrite release ${tag}. The latest release is ${latest}. Try ${next_patch} for a fix, or ${next_minor} for new functionality. To genuinely replace ${tag}, delete that tag and its release first."
+
+          {
+            echo "## Release refused"
+            echo
+            echo "\`${tag}\` already exists, and this workflow will not overwrite a published release."
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| You asked for | \`${tag}\` |"
+            echo "| Latest release | \`${latest}\` |"
+            echo "| Suggested next (fix) | \`${next_patch}\` |"
+            echo "| Suggested next (feature) | \`${next_minor}\` |"
+            echo
+            echo "Re-run **Desktop build** with one of the suggested versions. To genuinely replace \`${tag}\`, delete that tag and its release first."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          exit 1
 
   package:
     name: Build ${{ matrix.label }}
