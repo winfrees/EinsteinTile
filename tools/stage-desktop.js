@@ -42,4 +42,13 @@ for (const file of ["index.html", "style.css"]) {
 mkdirSync(join(APP, "tools"), { recursive: true });
 cpSync(join(ROOT, "tools", "server.js"), join(APP, "tools", "server.mjs"));
 
+// The licence travels with the binary. PolyForm's "Notices" section requires
+// that anyone given a copy of the software also gets these terms, so shipping
+// them inside the package is not a courtesy — it is the condition on the
+// licence to distribute at all. Also copied where electron-builder can find it
+// for the Windows installer's licence page.
+cpSync(join(ROOT, "LICENSE.md"), join(APP, "LICENSE.md"));
+mkdirSync(join(ROOT, "apps", "desktop", "build"), { recursive: true });
+cpSync(join(ROOT, "LICENSE.md"), join(ROOT, "apps", "desktop", "build", "license.md"));
+
 console.log(`staged desktop payload -> ${APP}`);

@@ -201,12 +201,19 @@ function sample(px, py, pts, stroke, size, radius) {
 
 mkdirSync(OUT_DIR, { recursive: true });
 
-const sizes = [256, 128, 64, 48, 32, 16];
-const images = sizes.map((size) => ({ size, png: encodePng(size, size, render(size)) }));
+// The ICO stops at 256: entries larger than that are not representable in the
+// format's single-byte dimension fields. Linux takes a plain PNG instead, and
+// electron-builder wants 512 there — it is what the desktop and the AppImage
+// thumbnailer scale down from.
+const ICO_SIZES = [256, 128, 64, 48, 32, 16];
+const PNG_SIZE = 512;
 
-const png256 = images[0].png;
-writeFileSync(join(OUT_DIR, "icon.png"), png256);
-writeFileSync(join(OUT_DIR, "icon.ico"), encodeIco(images));
+const images = ICO_SIZES.map((size) => ({ size, png: encodePng(size, size, render(size)) }));
+const ico = encodeIco(images);
+const png = encodePng(PNG_SIZE, PNG_SIZE, render(PNG_SIZE));
 
-console.log(`icon.png  ${png256.length} bytes (256x256)`);
-console.log(`icon.ico  ${encodeIco(images).length} bytes (${sizes.join(", ")})`);
+writeFileSync(join(OUT_DIR, "icon.png"), png);
+writeFileSync(join(OUT_DIR, "icon.ico"), ico);
+
+console.log(`icon.png  ${png.length} bytes (${PNG_SIZE}x${PNG_SIZE})`);
+console.log(`icon.ico  ${ico.length} bytes (${ICO_SIZES.join(", ")})`);

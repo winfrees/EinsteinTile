@@ -50,10 +50,19 @@ switches handedness, refusing when that hand is empty.
 Inventory, board size and the capture threshold can be set from the query string
 for playtesting, e.g. `?right=27&left=4&radius=3&share=0.7`.
 
-## Windows executable
+## Desktop builds
 
-`.github/workflows/windows-build.yml` validates the desktop build on every push
-and pull request, and produces installers when you cut a release.
+`.github/workflows/desktop-build.yml` validates the desktop build for Windows
+and Linux on every push and pull request, and produces binaries when you cut a
+release.
+
+| Platform | Targets |
+| --- | --- |
+| Windows x64 | NSIS installer, portable `.exe` |
+| Linux x64 | AppImage, `tar.gz` |
+
+The Linux target exists for the **Steam Deck** — see
+[Steam Deck](#steam-deck) below.
 
 ### Actions storage
 
@@ -65,11 +74,11 @@ three runs. The workflow is arranged around that:
 | Trigger | What it does | Actions storage |
 | --- | --- | --- |
 | pull request, push to `main` | packages with `--dir`, validating the config, icon and asar globs without building installers | **none** |
-| release (version input or `v*` tag) | builds both installers and publishes them straight to the Release from the same job | **none** |
-| dispatch with `keep_artifact` | builds installers and uploads them, expiring in 5 days | ~170 MB for 5 days |
+| release (version input or `v*` tag) | builds every target and publishes straight to the Release from the same job | **none** |
+| dispatch with `keep_artifact` | builds and uploads them, expiring in 5 days | ~300 MB for 5 days |
 
-The installers are no longer handed between jobs through an artifact — that
-hand-off was itself storing a full copy of both. Releases remain the way to get
+The binaries are no longer handed between jobs through an artifact — that
+hand-off was itself storing a full copy of each. Releases remain the way to get
 a build you intend to keep.
 
 To reclaim space already used, run the **Prune artifacts** workflow. It reports
@@ -78,7 +87,7 @@ so the quota does not creep back up.
 
 ### Cutting a release
 
-Run the **Windows build** workflow from the Actions tab and enter a version:
+Run the **Desktop build** workflow from the Actions tab and enter a version:
 
 | Input | Effect |
 | --- | --- |
@@ -86,14 +95,19 @@ Run the **Windows build** workflow from the Actions tab and enter a version:
 | `prerelease` | Marks the GitHub Release as a pre-release. |
 | `draft` | Creates the release as a draft. |
 
-The version is stamped into every manifest *before* packaging, so the installer
-filenames match the release; the workflow then creates tag `v<version>` at the
-built commit and publishes a release carrying both executables:
+The version is stamped into every manifest *before* packaging, so the filenames
+match the release; the workflow then creates tag `v<version>` at the built
+commit and publishes a release carrying all four binaries:
 
 ```
-EinsteinTile-Setup-1.2.0.exe        installer
-EinsteinTile-1.2.0-portable.exe     no install needed
+EinsteinTile-Setup-1.2.0.exe            Windows installer
+EinsteinTile-1.2.0-portable.exe         Windows, no install needed
+EinsteinTile-1.2.0-x86_64.AppImage      Linux / Steam Deck, single file
+EinsteinTile-1.2.0-linux-x64.tar.gz     Linux, unpacked
 ```
+
+Both platform legs publish to the same tag. Whichever finishes first creates the
+release and the other appends its files to it.
 
 It refuses to run if the tag already exists, rather than silently replacing an
 existing release. Pushing a `v*` tag directly also releases, using that tag as
@@ -104,11 +118,12 @@ install so that `npm install` at the root stays small — the core packages have
 no runtime dependencies and that should remain true for anyone who only wants to
 run the tests.
 
-To build locally (produces Windows targets only on Windows, or on Linux/macOS
-with Wine):
+To build locally — Windows targets need Windows (or Wine), Linux targets need
+Linux:
 
 ```sh
-npm run dist:win
+npm run dist:win      # NSIS installer + portable exe
+npm run dist:linux    # AppImage + tar.gz
 ```
 
 The app icon is not checked in. It is rendered at build time from the *derived*
@@ -139,6 +154,59 @@ npm run build && node build/tools/derive-hat.js    # enumerate + filter octakite
 npm run build && node build/tools/confirm-hat.js   # identify and confirm the Hat
 ```
 
+## Steam Deck
+
+The Deck runs SteamOS, which has an **immutable root filesystem** — a package
+manager is not a real option there, and anything you install the ordinary way is
+liable to be wiped by the next system update. So the Linux target is an
+**AppImage**: one executable file that carries its own runtime and can live in
+your home directory, which does persist.
+
+In **Desktop Mode**:
+
+```sh
+chmod +x EinsteinTile-*-x86_64.AppImage
+./EinsteinTile-*-x86_64.AppImage
+```
+
+Then add it to your library with *Games → Add a Non-Steam Game → Browse*, and it
+appears in Gaming Mode like anything else. Put the file somewhere permanent
+first — Steam stores the path, so a shortcut to `~/Downloads` breaks the moment
+you tidy up.
+
+Details that matter on a Deck specifically:
+
+| Thing | How it is handled |
+| --- | --- |
+| 1280×800 panel | The window is clamped to the display's work area, so it never opens taller than the screen. Gaming Mode runs it fullscreen regardless. |
+| Touchscreen | A tap places a tile. The press position is read from the tap itself, so touch does not depend on a prior mouse-style hover. |
+| Controls | The game wants a pointer and four keys. In Gaming Mode, set the right trackpad to **Mouse** and bind <kbd>R</kbd>, <kbd>F</kbd>, <kbd>U</kbd> and a left click to buttons — the trackpad plus right-trigger-as-click is the comfortable layout. |
+| FUSE | AppImages self-mount using FUSE. If yours refuses to start, run it as `./EinsteinTile-*.AppImage --appimage-extract-and-run`, or use the `tar.gz` instead. |
+| Sandbox | The AppImage launches with `--no-sandbox`, which is electron-builder's default for this format and what lets it run from an unprivileged path. |
+
+The AppImage is x86-64, which is what the Deck's Zen 2 APU is. It has not been
+tested on Deck hardware — it was built and launched on x86-64 Linux at the
+Deck's exact panel size, which is as far as this repo can verify on its own.
+
+## Licence
+
+**EinsteinTile is free for noncommercial use. Commercial use is not licensed.**
+
+The terms are the [PolyForm Noncommercial
+1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) licence, in
+full in [LICENSE.md](LICENSE.md). In short: use it, change it, share it, build
+on it — for personal projects, study, research, teaching, hobby work, charities,
+schools and public institutions. Selling it, or using it as part of a commercial
+product or service, is not covered.
+
+PolyForm's *Notices* section makes passing the terms along a condition of the
+licence to distribute at all, so `LICENSE.md` ships inside the packaged builds
+and the notice is shown in the app's own sidebar. `tools/stage-desktop.js` puts
+it there; the Windows installer shows it on its licence page.
+
+If you want the software for something commercial, ask — this is a licence
+choice, not a refusal.
+
 ## The Hat is derived, not copied
 
 Outbound network was unavailable when this was written, so instead of
@@ -161,7 +229,7 @@ uses a single handedness. Exactly one candidate survives, and
 | 5 — AI opponent | done — three strengths, benchmarked |
 | 5b — Sandbox and simulation | done — batches, statistics, export |
 | 6-9 — Spectre, hardware | not started |
-| Windows packaging | done — CI workflow, Electron shell, generated icon |
+| Windows + Linux packaging | done — CI workflow, Electron shell, generated icon, AppImage for the Steam Deck |
 
 ## Playing the computer
 

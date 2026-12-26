@@ -7,9 +7,28 @@
  * unchanged rather than keeping a second server implementation alive.
  */
 
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, screen, shell } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+
+/** Preferred window size, in CSS pixels. */
+const WANTED = { width: 1280, height: 880 };
+
+/**
+ * The preferred size, shrunk to fit the display it will open on.
+ *
+ * A Steam Deck's screen is 1280x800, so the preferred height alone opens a
+ * window taller than the panel and pushes the sidebar off the bottom. Asking
+ * the display for its work area also keeps the window clear of panels and
+ * docks on an ordinary desktop.
+ */
+function windowSize() {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  return {
+    width: Math.min(WANTED.width, width),
+    height: Math.min(WANTED.height, height),
+  };
+}
 
 let server = null;
 let win = null;
@@ -22,11 +41,15 @@ async function start() {
 
   server = await startServer(root, 0);
 
+  const { width, height } = windowSize();
+
   win = new BrowserWindow({
-    width: 1280,
-    height: 880,
-    minWidth: 900,
-    minHeight: 640,
+    width,
+    height,
+    // Floors, not demands: a window may not be given its minimum on a small
+    // panel, and refusing to shrink below one is worse than a tight layout.
+    minWidth: Math.min(900, width),
+    minHeight: Math.min(640, height),
     backgroundColor: "#14161a",
     autoHideMenuBar: true,
     title: "EinsteinTile",

@@ -611,6 +611,7 @@ html { scroll-behavior: smooth; }
       <li><a href="#settings"><span>10</span>Settings</a></li>
       <li><a href="#tactics"><span>11</span>Tactics</a></li>
       <li><a href="#unbuilt"><span>12</span>Not built yet</a></li>
+      <li><a href="#licence"><span>13</span>Licence</a></li>
     </ol>
   </nav>
 
@@ -680,11 +681,51 @@ html { scroll-behavior: smooth; }
 npm test          # 53 tests, including a full re-derivation of the Hat
 npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
+      <p>Or take a packaged build from the Releases page.</p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Platform</th><th>File</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><th>Windows</th><td class="num">EinsteinTile-Setup-&lt;v&gt;.exe</td><td>installer</td></tr>
+            <tr><th>Windows</th><td class="num">EinsteinTile-&lt;v&gt;-portable.exe</td><td>no install needed</td></tr>
+            <tr class="pick"><th>Steam Deck</th><td class="num">EinsteinTile-&lt;v&gt;-x86_64.AppImage</td><td><code>chmod +x</code>, then run</td></tr>
+            <tr><th>Linux</th><td class="num">EinsteinTile-&lt;v&gt;-linux-x64.tar.gz</td><td>unpacked, if FUSE is unavailable</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The builds are unsigned, so Windows SmartScreen warns on first run.</p>
+
+      <h3>On a Steam Deck</h3>
       <p>
-        Or run the packaged Windows build from the Releases page — installer or
-        portable executable. Both are unsigned, so SmartScreen warns on first
-        run.
+        SteamOS has an immutable root filesystem, so a package manager is not a
+        real option on a Deck. An AppImage sidesteps that entirely: one
+        executable file, carrying its own runtime, living in your home
+        directory, which does persist across system updates.
       </p>
+      <p>
+        Put it somewhere permanent first — Steam stores the path, so a shortcut
+        into <code>~/Downloads</code> breaks the moment you tidy up. Then, in
+        Desktop Mode, mark it executable and add it with <em>Games → Add a
+        Non-Steam Game → Browse</em>. It appears in Gaming Mode like any other
+        title.
+      </p>
+      <p>
+        The game wants a pointer and four keys. In Gaming Mode, set the
+        <strong>right trackpad to Mouse</strong>, bind the right trigger to left
+        click, and put <kbd>R</kbd>, <kbd>F</kbd> and <kbd>U</kbd> on the rear
+        or face buttons. The touchscreen works too — a tap places a tile where
+        you tapped.
+      </p>
+      <div class="aside">
+        <span class="label">On the panel</span>
+        <p>
+          The window is clamped to the display's work area, so on the Deck's
+          1280×800 screen it opens at full size instead of running off the
+          bottom. Gaming Mode runs it fullscreen either way.
+        </p>
+      </div>
 
       <h3>Board size</h3>
       <p>Chosen from the <em>Board</em> dropdown. Changing it starts a new game.</p>
@@ -978,6 +1019,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           <tbody>
             <tr><th>move the mouse</th><td>the held tile follows and snaps to the nearest legal spot</td></tr>
             <tr><th>click</th><td>place the previewed tile</td></tr>
+            <tr><th>tap</th><td>on a touchscreen, aims at the tap and places there — no hover needed first</td></tr>
             <tr><th><kbd>R</kbd></th><td>rotate 60°, <strong>skipping orientations that fit nowhere</strong></td></tr>
             <tr><th><kbd>Shift</kbd>&nbsp;<kbd>R</kbd></th><td>rotate the other way</td></tr>
             <tr><th><kbd>F</kbd></th><td>switch hand — refused, with a message, when that hand is empty</td></tr>
@@ -1189,6 +1231,48 @@ npm run simulate -- --games 20 --moves --out runs/</code></pre>
         Objective 2 — assembling a complete metatile (order 1), a supertile of
         metatiles (order 2), and so on — is the half of the design that would
         make left-handed tiles <em>score</em> rather than merely enable.
+      </p>
+    </section>
+
+
+    <!-- 13 -------------------------------------------------------------- -->
+    <section id="licence">
+      <div class="sec-head"><span class="sec-num">13</span><h2 class="sec-title">Licence</h2></div>
+
+      <p class="pull">
+        EinsteinTile is free for <strong>noncommercial</strong> use. Commercial
+        use is not licensed.
+      </p>
+
+      <p>
+        The terms are the
+        <a href="https://polyformproject.org/licenses/noncommercial/1.0.0"
+           target="_blank" rel="noreferrer">PolyForm Noncommercial 1.0.0</a>
+        licence, in full in the repository's <code>LICENSE.md</code>.
+      </p>
+
+      <p>
+        Use it, change it, share it and build on it — for personal projects,
+        study, research, teaching, hobby work, charities, schools and public
+        institutions. PolyForm names all of those explicitly as permitted
+        purposes. Selling it, or shipping it inside a commercial product or
+        service, is not covered.
+      </p>
+
+      <div class="aside">
+        <span class="label">Why the notice follows the binary</span>
+        <p>
+          PolyForm makes passing the terms along a condition of the licence to
+          distribute at all — not a courtesy. So <code>LICENSE.md</code> is
+          staged inside the packaged builds, the Windows installer shows it on
+          its licence page, and the app states it in its own sidebar. Someone
+          who only ever has the executable still has the terms.
+        </p>
+      </div>
+
+      <p>
+        If you want the software for something commercial, ask. This is a
+        licence choice, not a refusal.
       </p>
     </section>
 
