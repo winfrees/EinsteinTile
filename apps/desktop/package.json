@@ -5,14 +5,15 @@
   "description": "Desktop build of EinsteinTile",
   "main": "main.js",
   "author": "EinsteinTile",
-  "license": "MIT",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/winfrees/EinsteinTile.git"
   },
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win --publish never"
+    "dist:win": "electron-builder --win --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
   },
   "devDependencies": {
     "electron": "^33.4.11",
@@ -21,7 +22,7 @@
   "build": {
     "appId": "com.winfrees.einsteintile",
     "productName": "EinsteinTile",
-    "copyright": "EinsteinTile contributors",
+    "copyright": "Copyright EinsteinTile contributors. Noncommercial use only.",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -52,10 +53,39 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "EinsteinTile-Setup-${version}.${ext}"
+      "artifactName": "EinsteinTile-Setup-${version}.${ext}",
+      "license": "build/license.md"
     },
     "portable": {
       "artifactName": "EinsteinTile-${version}-portable.${ext}"
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "executableName": "einsteintile",
+      "artifactName": "EinsteinTile-${version}-linux-x64.${ext}",
+      "category": "Game;LogicGame;BoardGame",
+      "synopsis": "Abstract strategy on the Hat aperiodic monotile",
+      "description": "A two-player abstract strategy game played on the Hat aperiodic monotile. Place tiles, surround your opponent's, and convert them.",
+      "desktop": {
+        "Keywords": "strategy;tiling;aperiodic;monotile;hat;board;"
+      },
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "appImage": {
+      "artifactName": "EinsteinTile-${version}-x86_64.${ext}"
     }
   }
 }

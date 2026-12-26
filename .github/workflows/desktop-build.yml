@@ -1,19 +1,25 @@
-name: Windows build
+name: Desktop build
 
-# Builds and validates the Windows desktop app, and cuts a GitHub Release when
-# given a version.
+# Builds and validates the desktop app for Windows and Linux, and cuts a GitHub
+# Release when given a version.
+#
+# The Linux target is an AppImage, chosen for the Steam Deck: SteamOS has an
+# immutable root filesystem, so a package manager is not an option there, and an
+# AppImage is a single executable file that can be added to Steam as a non-Steam
+# game. A plain tar.gz ships alongside it for anyone whose system lacks the FUSE
+# library an AppImage self-mounts with.
 #
 # Storage policy. Workflow artifacts count against the account's Actions storage
 # quota (0.5 GB on the free plan); GitHub Release assets do not. An Electron
-# installer is ~85 MB, so uploading both targets on every push filled the quota
-# in about three runs. Therefore:
+# build is ~85 MB per target, so uploading them on every push filled the quota in
+# about three runs. Therefore:
 #
 #   - ordinary pushes and pull requests build but package with `--dir`, which
 #     validates the packaging configuration without producing installers, and
 #     upload nothing at all;
-#   - releases package fully and publish straight to the Release from this same
-#     job, so the installers never pass through artifact storage;
-#   - an installer can still be had without cutting a release, via the
+#   - releases package fully and publish straight to the Release from the same
+#     job, so the binaries never pass through artifact storage;
+#   - a build can still be had without cutting a release, via the
 #     `keep_artifact` input, and it expires in days rather than a month.
 #
 # Net effect: zero ongoing artifact storage.
@@ -38,7 +44,7 @@ on:
         type: boolean
         default: false
       keep_artifact:
-        description: "Upload the installers as a workflow artifact (consumes Actions storage)"
+        description: "Upload the builds as a workflow artifact (consumes Actions storage)"
         type: boolean
         default: false
 
@@ -48,12 +54,12 @@ permissions:
 # Supersede in-flight runs for the same branch, so a burst of pushes does not
 # leave several full builds running. Releases are never cancelled.
 concurrency:
-  group: windows-build-${{ github.ref }}
+  group: desktop-build-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')) }}
 
 jobs:
-  # Resolving the version up front means the Windows job stamps it before
-  # electron-builder reads it, so artifact filenames match the release.
+  # Resolving the version up front means both build jobs stamp the same one
+  # before electron-builder reads it, so artifact filenames match the release.
   version:
     name: Resolve version
     runs-on: ubuntu-latest
@@ -105,13 +111,30 @@ jobs:
           fi
           echo "Tag ${tag} is available."
 
-  windows:
-    name: Build Windows executable
+  package:
+    name: Build ${{ matrix.label }}
     needs: version
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     permissions:
       # Needed only by the publish step, which runs on releases.
       contents: write
+
+    strategy:
+      # One platform failing should not cancel the other: knowing that Linux is
+      # fine while Windows is broken is the useful outcome.
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows
+            flag: "--win"
+            artifact: "apps/desktop/dist/*.exe"
+          - os: ubuntu-latest
+            label: Linux
+            flag: "--linux"
+            artifact: |
+              apps/desktop/dist/*.AppImage
+              apps/desktop/dist/*.tar.gz
 
     steps:
       - name: Check out
@@ -148,29 +171,33 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       # Validation build: exercises the config, the icon and the asar file globs
-      # without producing installers nobody will download.
+      # without producing binaries nobody will download.
       - name: Package (validate only)
         if: needs.version.outputs.release != 'true' && !inputs.keep_artifact
         working-directory: apps/desktop
-        run: npx electron-builder --win --dir
+        run: npx electron-builder ${{ matrix.flag }} --dir
 
-      - name: Package (installers)
+      - name: Package (full)
         if: needs.version.outputs.release == 'true' || inputs.keep_artifact
         working-directory: apps/desktop
-        run: npx electron-builder --win --publish never
+        run: npx electron-builder ${{ matrix.flag }} --publish never
 
       # Opt-in only, and short-lived. Release assets are the storage-free route.
-      - name: Upload installers
+      - name: Upload builds
         if: inputs.keep_artifact
         uses: actions/upload-artifact@v4
         with:
-          name: einsteintile-windows-${{ needs.version.outputs.version }}
+          name: einsteintile-${{ matrix.os }}-${{ needs.version.outputs.version }}
           if-no-files-found: error
           retention-days: 5
-          path: apps/desktop/dist/*.exe
+          path: ${{ matrix.artifact }}
 
       # Published from this job rather than handed to another one through an
-      # artifact: the hand-off was itself costing a full copy of both installers.
+      # artifact: the hand-off was itself costing a full copy of every binary.
+      # Both matrix legs publish to the same tag; the action creates the release
+      # if it is missing and adds to it if it is not, so whichever finishes
+      # first makes it and the other appends. The body is identical in both, so
+      # it does not matter which one writes it.
       - name: Publish release
         if: needs.version.outputs.release == 'true'
         uses: softprops/action-gh-release@v2
@@ -182,17 +209,28 @@ jobs:
           prerelease: ${{ inputs.prerelease || false }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: apps/desktop/dist/*.exe
+          files: ${{ matrix.artifact }}
           body: |
             EinsteinTile ${{ needs.version.outputs.version }} — a two-player
             abstract strategy game on the Hat aperiodic monotile.
 
-            **Windows downloads**
+            **Windows**
 
             - `EinsteinTile-Setup-${{ needs.version.outputs.version }}.exe` — installer
             - `EinsteinTile-${{ needs.version.outputs.version }}-portable.exe` — no install needed
 
-            The builds are unsigned, so SmartScreen will warn on first run.
+            **Linux, including the Steam Deck**
+
+            - `EinsteinTile-${{ needs.version.outputs.version }}-x86_64.AppImage` — single file, `chmod +x` and run
+            - `EinsteinTile-${{ needs.version.outputs.version }}-linux-x64.tar.gz` — unpacked, if FUSE is unavailable
+
+            On a Steam Deck, put the AppImage somewhere permanent, mark it
+            executable, then add it to Steam from Desktop Mode with *Games →
+            Add a Non-Steam Game*. See `docs/MANUAL.md` for the controller
+            layout and display notes.
+
+            The builds are unsigned, so Windows SmartScreen will warn on first
+            run.
 
       - name: Summary
         if: always()
@@ -200,10 +238,10 @@ jobs:
         run: |
           {
             if [ "${{ needs.version.outputs.release }}" = "true" ]; then
-              echo "Published **${{ needs.version.outputs.tag }}**; installers are attached to the release, which does not use Actions storage."
+              echo "**${{ matrix.label }}**: published to **${{ needs.version.outputs.tag }}**; assets are attached to the release, which does not use Actions storage."
             elif [ "${{ inputs.keep_artifact }}" = "true" ]; then
-              echo "Installers uploaded as an artifact, expiring in 5 days."
+              echo "**${{ matrix.label }}**: uploaded as an artifact, expiring in 5 days."
             else
-              echo "Validation build only — packaged with \`--dir\`, nothing uploaded, no Actions storage used."
+              echo "**${{ matrix.label }}**: validation build only — packaged with \`--dir\`, nothing uploaded, no Actions storage used."
             fi
           } >> "$GITHUB_STEP_SUMMARY"

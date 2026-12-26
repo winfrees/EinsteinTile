@@ -2,6 +2,7 @@
   "name": "einsteintile",
   "version": "0.1.0",
   "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "description": "A two-player abstract strategy game on the Hat aperiodic monotile",
   "scripts": {

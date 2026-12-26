@@ -40,8 +40,32 @@ npm test          # 53 tests, including a full re-derivation of the Hat
 npm run serve     # http://localhost:5173/apps/web/index.html
 ```
 
-Or run the packaged Windows build from the Releases page — installer or
-portable executable, both unsigned, so SmartScreen warns on first run.
+Or run a packaged build from the Releases page:
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| Windows | `EinsteinTile-Setup-<version>.exe` | installer |
+| Windows | `EinsteinTile-<version>-portable.exe` | no install needed |
+| Linux, Steam Deck | `EinsteinTile-<version>-x86_64.AppImage` | `chmod +x`, then run |
+| Linux | `EinsteinTile-<version>-linux-x64.tar.gz` | unpacked, if FUSE is unavailable |
+
+The builds are unsigned, so Windows SmartScreen warns on first run.
+
+### On a Steam Deck
+
+Put the AppImage somewhere permanent — Steam stores the path, so a shortcut into
+`~/Downloads` breaks the moment you tidy up. In Desktop Mode, mark it executable
+and add it with *Games → Add a Non-Steam Game → Browse*. It then appears in
+Gaming Mode like any other title.
+
+The game wants a pointer and four keys, so in Gaming Mode set the **right
+trackpad to Mouse**, bind the right trigger to left click, and put <kbd>R</kbd>,
+<kbd>F</kbd> and <kbd>U</kbd> on the rear buttons or the face buttons. The
+touchscreen works too: a tap places a tile where you tapped.
+
+The window is clamped to the screen's work area, so on the Deck's 1280×800 panel
+it opens at full size rather than running off the bottom. Gaming Mode runs it
+fullscreen either way.
 
 **Board size** is chosen from the *Board* dropdown:
 
@@ -212,6 +236,7 @@ together. If the first is 0 and the second is not, press <kbd>R</kbd>.
 | --- | --- |
 | move the mouse | the held tile follows and snaps to the nearest legal spot |
 | click | place the previewed tile |
+| tap (touchscreen) | aims at the tap and places there, with no hover needed first |
 | <kbd>R</kbd> | rotate 60°, **skipping orientations that fit nowhere** |
 | <kbd>Shift</kbd>+<kbd>R</kbd> | rotate the other way |
 | <kbd>F</kbd> | switch hand — refused, with a message, when that hand is empty |
@@ -364,7 +389,22 @@ left-handed tiles score rather than merely enable. See
 
 ---
 
-## 13. Further reading
+## 13. Licence
+
+EinsteinTile is free for **noncommercial** use under the [PolyForm Noncommercial
+1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0) licence; the
+full terms are in [../LICENSE.md](../LICENSE.md).
+
+Use it, change it, share it and build on it for personal projects, study,
+research, teaching, hobby work, charities, schools and public institutions.
+Selling it, or shipping it inside a commercial product or service, is not
+covered. If you want it for something commercial, ask.
+
+Passing the terms along is itself a condition of the licence to distribute, so
+`LICENSE.md` travels inside the packaged builds and the notice appears in the
+app's sidebar.
+
+## 14. Further reading
 
 | Document | Contents |
 | --- | --- |

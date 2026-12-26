@@ -665,7 +665,21 @@ svg.addEventListener("pointermove", (e) => {
   renderGhost();
 });
 
-svg.addEventListener("pointerdown", () => onClick());
+/**
+ * Aim at where the press landed before placing.
+ *
+ * A mouse always sends pointermove first, so the preview is already under the
+ * cursor and this changes nothing. A touchscreen does not: a tap arrives as a
+ * bare pointerdown, and without this the tile would go wherever the preview
+ * happened to be left — or nowhere, since on a fresh touch there is no preview
+ * at all. The Steam Deck is a touchscreen, so that is the difference between
+ * the game being playable by hand and appearing to ignore every tap.
+ */
+svg.addEventListener("pointerdown", (e) => {
+  cursor = toBoardPoint(e as PointerEvent);
+  hover = nearestMove();
+  onClick();
+});
 
 svg.addEventListener("pointerleave", () => {
   hover = null;
