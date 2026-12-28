@@ -403,33 +403,57 @@ function passTurn(): void {
   render();
 }
 
-// --- controller --------------------------------------------------------------
+// --- selection ---------------------------------------------------------------
 
 /**
- * A controller selects among the legal placements directly, rather than
- * driving a pointer across the board.
+ * A controller or the arrow keys select among the legal placements directly,
+ * rather than driving a pointer across the board.
  *
  * Emulating a mouse with a stick is slow and imprecise, and the game already
  * knows every placement and where it is. Stepping between them means a push
  * always lands somewhere legal, and the existing preview, snapping and ghost
- * rendering carry on working untouched: the controller only ever moves the
- * cursor onto a placement's centre, which is a position the mouse could have
- * reached anyway.
+ * rendering carry on working untouched: stepping only ever moves the cursor
+ * onto a placement's centre, which is a position the mouse could have reached
+ * anyway.
+ *
+ * The same stepping serves both inputs deliberately. A controller is not
+ * always delivered to the game as a controller — on a Linux desktop, Steam
+ * Input may be translating the pad into keystrokes and clicks before the game
+ * ever sees it — so the keyboard needs to reach every action too, or the game
+ * becomes unplayable exactly where a pad was supposed to help.
  */
 const padRepeat = new RepeatTimer();
 let padPrevious: PadSnapshot = EMPTY_PAD;
 let padLoop = 0;
 
-/** Centres of the placements the controller can currently choose between. */
-function padCandidates(): { moves: Move[]; centres: [number, number][] } {
+/** Centres of the placements that can currently be chosen between. */
+function selectionCandidates(): { moves: Move[]; centres: [number, number][] } {
   const moves = currentMoves().filter((m) => m.orientation === orientation);
   return { moves, centres: moves.map((m) => moveCentres.get(m) ?? centreOf(m)) };
 }
 
+/**
+ * Which input is currently aiming.
+ *
+ * It decides whether a rotation that leaves the preview fitting nowhere should
+ * jump the selection to the nearest placement. Stepping with keys or a stick
+ * must: there is no other way to recover, and a preview that silently vanishes
+ * reads as the game breaking. A mouse must not: the ghost belongs under the
+ * pointer, and moving it somewhere the player is not pointing is worse than
+ * showing nothing.
+ */
+let aiming: "pointer" | "stepped" = "pointer";
+
 /** Put the cursor on a placement, so the existing snap logic selects it. */
-function padSelect(centre: [number, number]): void {
+function selectAt(centre: [number, number]): void {
   cursor = { x: centre[0], y: centre[1] };
+  aiming = "stepped";
   refreshPreview();
+}
+
+/** Recover the selection after an action changed what is legal. */
+function keepSelectionAlive(): void {
+  if (aiming === "stepped" && !hover) reacquireSelection();
 }
 
 /**
@@ -440,54 +464,54 @@ function padSelect(centre: [number, number]): void {
  * preview vanishing for no reason. Re-acquiring the nearest one keeps a
  * selection alive at all times.
  */
-function padReacquire(): void {
-  const { centres } = padCandidates();
+function reacquireSelection(): void {
+  const { centres } = selectionCandidates();
   if (centres.length === 0) return;
   const from: [number, number] = cursor ? [cursor.x, cursor.y] : [0, 0];
   const index = nearestTarget(from, centres);
-  if (index !== null) padSelect(centres[index]);
+  if (index !== null) selectAt(centres[index]);
 }
 
 function padAct(action: PadAction): void {
   switch (action) {
     case "place":
       onClick();
-      padReacquire();
+      reacquireSelection();
       break;
     case "rotate-forward":
       cycleRotation(1);
-      padReacquire();
+      reacquireSelection();
       break;
     case "rotate-back":
       cycleRotation(-1);
-      padReacquire();
+      reacquireSelection();
       break;
     case "flip":
       toggleHand();
-      padReacquire();
+      reacquireSelection();
       break;
     case "undo":
       undo();
-      padReacquire();
+      reacquireSelection();
       break;
     case "pass":
       passTurn();
-      padReacquire();
+      reacquireSelection();
       break;
   }
 }
 
-function padStep(dir: { x: number; y: number }): void {
-  const { centres } = padCandidates();
+function stepSelection(dir: { x: number; y: number }): void {
+  const { centres } = selectionCandidates();
   if (centres.length === 0) return;
 
   if (!cursor) {
-    padReacquire();
+    reacquireSelection();
     return;
   }
 
   const index = stepTarget([cursor.x, cursor.y], dir, centres);
-  if (index !== null) padSelect(centres[index]);
+  if (index !== null) selectAt(centres[index]);
 }
 
 function padPoll(now: number): void {
@@ -506,7 +530,7 @@ function padPoll(now: number): void {
   for (const action of pressedActions(padPrevious, current)) padAct(action);
 
   const dir = direction(current);
-  if (padRepeat.update(dir !== null, now) && dir) padStep(dir);
+  if (padRepeat.update(dir !== null, now) && dir) stepSelection(dir);
 
   padPrevious = current;
   padLoop = requestAnimationFrame(padPoll);
@@ -525,12 +549,12 @@ function showPadHints(connected: boolean): void {
     ? BINDING_HINTS.map(([b, what]) => `<span class="bind"><kbd>${b}</kbd> ${what}</span>`).join(
         " · ",
       )
-    : "<kbd>R</kbd> rotate · <kbd>F</kbd> flip";
+    : '<span class="bind"><kbd>↑↓←→</kbd> aim</span> · <span class="bind"><kbd>⏎</kbd> place</span> · <span class="bind"><kbd>R</kbd> rotate</span> · <span class="bind"><kbd>F</kbd> flip</span>';
 }
 
 window.addEventListener("gamepadconnected", () => {
   showPadHints(true);
-  padReacquire();
+  reacquireSelection();
   if (!padLoop) padLoop = requestAnimationFrame(padPoll);
 });
 
@@ -803,14 +827,73 @@ document.getElementById("rule")?.addEventListener("change", (e) => {
   newGame();
 });
 
+/**
+ * Arrow keys aim and Enter places, so every action is reachable without a
+ * pointer.
+ *
+ * This is what makes the game survive Steam Input. On a Linux desktop the pad
+ * is translated into keyboard and mouse events before the game sees it, so the
+ * Gamepad API reports nothing and the buttons land on the desktop instead; the
+ * same is true of any Steam layout built on the keyboard template. Binding the
+ * arrows to the same stepping the stick uses means such a layout still plays,
+ * and a keyboard alone now plays too, which it could not before.
+ */
+const ARROWS: Record<string, { x: number; y: number }> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
+};
+
 window.addEventListener("keydown", (e) => {
-  if (e.key === "r" || e.key === "R") cycleRotation(e.shiftKey ? -1 : 1);
-  if (e.key === "f" || e.key === "F") toggleHand();
-  if (e.key === "u" || e.key === "U") undo();
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  const arrow = ARROWS[e.key];
+  if (arrow) {
+    e.preventDefault(); // or the page scrolls under the board
+    if (cursor) stepSelection(arrow);
+    else reacquireSelection();
+    return;
+  }
+
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault(); // space would re-press the last focused button
+    if (!cursor) reacquireSelection();
+    else {
+      onClick();
+      reacquireSelection();
+    }
+    return;
+  }
+
+  // Pass needs a key of its own for the same reason the arrows do. A player
+  // driving the game from controller buttons bound to keystrokes has no other
+  // way to reach it, and passing is not optional: when nothing in either hand
+  // fits, it is the only legal move, so without it such a player is simply
+  // stuck. New game deliberately has no key — it discards the position and
+  // cannot be undone, which is not something a misread grip button should do.
+  if (e.key === "p" || e.key === "P") {
+    passTurn();
+    keepSelectionAlive();
+  }
+
+  if (e.key === "r" || e.key === "R") {
+    cycleRotation(e.shiftKey ? -1 : 1);
+    keepSelectionAlive();
+  }
+  if (e.key === "f" || e.key === "F") {
+    toggleHand();
+    keepSelectionAlive();
+  }
+  if (e.key === "u" || e.key === "U") {
+    undo();
+    keepSelectionAlive();
+  }
 });
 
 svg.addEventListener("pointermove", (e) => {
   cursor = toBoardPoint(e as PointerEvent);
+  aiming = "pointer";
   hover = nearestMove();
   renderGhost();
 });
@@ -827,6 +910,7 @@ svg.addEventListener("pointermove", (e) => {
  */
 svg.addEventListener("pointerdown", (e) => {
   cursor = toBoardPoint(e as PointerEvent);
+  aiming = "pointer";
   hover = nearestMove();
   onClick();
 });

@@ -58,10 +58,58 @@ Put the AppImage somewhere permanent — Steam stores the path, so a shortcut in
 and add it with *Games → Add a Non-Steam Game → Browse*. It then appears in
 Gaming Mode like any other title.
 
-**Nothing needs binding in Steam Input.** The game reads the controller
+**In Gaming Mode, nothing needs binding.** The game reads the controller
 itself, so the Deck's own sticks and buttons work the moment it starts — see
 [Controls](#7-controls) for the layout. The touchscreen works too: a tap places
 a tile where you tapped.
+
+**In Desktop Mode the buttons will do desktop things instead.** That is Steam
+Input, not the game. On the Linux desktop Steam applies its desktop layout,
+which turns the pad into a mouse and keyboard before any application sees it,
+so <kbd>A</kbd>, <kbd>B</kbd>, <kbd>X</kbd> and <kbd>Y</kbd> arrive as clicks
+and keystrokes that the desktop acts on, and the game is handed no controller
+at all.
+
+There is a quick way to tell which is happening: **look at the hint line in the
+corner readout.** If it shows button names, the game has a controller. If it
+still shows <kbd>↑↓←→</kbd> and <kbd>R</kbd>, no controller is reaching it,
+whatever the pad is doing.
+
+Two ways round it:
+
+- **Play in Gaming Mode**, and if the buttons still do not reach the game, open
+  the controller settings for the shortcut and choose a **gamepad** template
+  rather than a keyboard-and-mouse one. That makes Steam present a real pad.
+- **Or use the keyboard controls**, which reach every action: arrows aim,
+  <kbd>Enter</kbd> places. Any Steam layout built on the keyboard template can
+  therefore play the game, as can a plain keyboard with no controller at all.
+
+#### A layout for Desktop Mode
+
+If you would rather not chase the template, bind the keys to the **back grip
+buttons**. They are the right target for two reasons: nothing is competing for
+them, unlike <kbd>X</kbd> with its on-screen-keyboard binding; and the Deck
+does not hand the grips to games as gamepad buttons at all, so keystrokes are
+the *only* way they can ever reach a game.
+
+| Control | Bind to | Does |
+| --- | --- | --- |
+| D-pad | arrow keys | aim |
+| R4 | <kbd>Enter</kbd> | place |
+| R5 | <kbd>R</kbd> | rotate |
+| L4 | <kbd>F</kbd> | flip hand |
+| L5 | <kbd>U</kbd> | undo |
+| L1 | <kbd>Shift</kbd>+<kbd>R</kbd> | rotate the other way |
+| R1 | <kbd>P</kbd> | pass |
+| right trackpad | mouse, as it already is | aim directly; click places |
+
+That is a complete game from the buttons alone — including passing, which is
+not a convenience: when nothing in either hand fits, it is the only legal move.
+
+Reports differ on what the grips do by default, and it varies by Steam
+version. One worth trying before you configure anything: some layouts send
+<kbd>Space</kbd> from R4, which already places. *Settings → Controller* has a
+test screen showing which buttons register.
 
 The window is clamped to the screen's work area, so on the Deck's 1280×800 panel
 it opens at full size rather than running off the bottom. Gaming Mode runs it
@@ -237,10 +285,13 @@ together. If the first is 0 and the second is not, press <kbd>R</kbd>.
 | move the mouse | the held tile follows and snaps to the nearest legal spot |
 | click | place the previewed tile |
 | tap (touchscreen) | aims at the tap and places there, with no hover needed first |
+| <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | step the selection to the next legal placement that way |
+| <kbd>Enter</kbd> or <kbd>Space</kbd> | place the selected tile |
 | <kbd>R</kbd> | rotate 60°, **skipping orientations that fit nowhere** |
 | <kbd>Shift</kbd>+<kbd>R</kbd> | rotate the other way |
 | <kbd>F</kbd> | switch hand — refused, with a message, when that hand is empty |
 | <kbd>U</kbd> | undo; against a computer this steps back over its reply too |
+| <kbd>P</kbd> | pass |
 | *Pass* | pass the turn |
 | *New game* | restart at the current settings |
 
@@ -272,6 +323,16 @@ selection re-acquires the nearest one rather than vanishing.
 
 Button names follow the Xbox layout, which is what a Deck reports. On a
 PlayStation pad, **A** is ✕, **B** is ○, **X** is □ and **Y** is △.
+
+The arrows and <kbd>Enter</kbd> mean the game is playable with no pointer at
+all. That matters beyond accessibility: a controller is not always delivered to
+a game *as* a controller — on a Linux desktop Steam Input may be translating it
+into keystrokes first — so the keyboard has to reach everything, or the game
+becomes unplayable exactly where a controller was supposed to help.
+
+Arrows step between legal placements rather than sliding a pointer, in the same
+way the stick does, and with the same rule at the board's edge: the selection
+stays put rather than wrapping round.
 
 Two of the keys deserve a note, because both exist to stop the game *appearing*
 to forbid legal moves:
