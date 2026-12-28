@@ -84,6 +84,33 @@ Two ways round it:
   <kbd>Enter</kbd> places. Any Steam layout built on the keyboard template can
   therefore play the game, as can a plain keyboard with no controller at all.
 
+#### A layout for Desktop Mode
+
+If you would rather not chase the template, bind the keys to the **back grip
+buttons**. They are the right target for two reasons: nothing is competing for
+them, unlike <kbd>X</kbd> with its on-screen-keyboard binding; and the Deck
+does not hand the grips to games as gamepad buttons at all, so keystrokes are
+the *only* way they can ever reach a game.
+
+| Control | Bind to | Does |
+| --- | --- | --- |
+| D-pad | arrow keys | aim |
+| R4 | <kbd>Enter</kbd> | place |
+| R5 | <kbd>R</kbd> | rotate |
+| L4 | <kbd>F</kbd> | flip hand |
+| L5 | <kbd>U</kbd> | undo |
+| L1 | <kbd>Shift</kbd>+<kbd>R</kbd> | rotate the other way |
+| R1 | <kbd>P</kbd> | pass |
+| right trackpad | mouse, as it already is | aim directly; click places |
+
+That is a complete game from the buttons alone — including passing, which is
+not a convenience: when nothing in either hand fits, it is the only legal move.
+
+Reports differ on what the grips do by default, and it varies by Steam
+version. One worth trying before you configure anything: some layouts send
+<kbd>Space</kbd> from R4, which already places. *Settings → Controller* has a
+test screen showing which buttons register.
+
 The window is clamped to the screen's work area, so on the Deck's 1280×800 panel
 it opens at full size rather than running off the bottom. Gaming Mode runs it
 fullscreen either way.
@@ -264,6 +291,7 @@ together. If the first is 0 and the second is not, press <kbd>R</kbd>.
 | <kbd>Shift</kbd>+<kbd>R</kbd> | rotate the other way |
 | <kbd>F</kbd> | switch hand — refused, with a message, when that hand is empty |
 | <kbd>U</kbd> | undo; against a computer this steps back over its reply too |
+| <kbd>P</kbd> | pass |
 | *Pass* | pass the turn |
 | *New game* | restart at the current settings |
 

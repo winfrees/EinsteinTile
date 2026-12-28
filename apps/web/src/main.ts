@@ -866,6 +866,17 @@ window.addEventListener("keydown", (e) => {
     return;
   }
 
+  // Pass needs a key of its own for the same reason the arrows do. A player
+  // driving the game from controller buttons bound to keystrokes has no other
+  // way to reach it, and passing is not optional: when nothing in either hand
+  // fits, it is the only legal move, so without it such a player is simply
+  // stuck. New game deliberately has no key — it discards the position and
+  // cannot be undone, which is not something a misread grip button should do.
+  if (e.key === "p" || e.key === "P") {
+    passTurn();
+    keepSelectionAlive();
+  }
+
   if (e.key === "r" || e.key === "R") {
     cycleRotation(e.shiftKey ? -1 : 1);
     keepSelectionAlive();

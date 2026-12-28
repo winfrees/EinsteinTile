@@ -746,6 +746,49 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           with no controller at all.
         </li>
       </ul>
+
+      <h3>A layout for Desktop Mode</h3>
+
+      <p>
+        If you would rather not chase the template, bind the keys to the
+        <strong>back grip buttons</strong>. They are the right target for two
+        reasons: nothing competes for them, unlike <kbd>X</kbd> with its
+        on-screen-keyboard binding; and the Deck does not hand the grips to
+        games as gamepad buttons at all, so keystrokes are the only way they
+        can ever reach a game.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Control</th><th>Bind to</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><th>D-pad</th><td><kbd>↑</kbd>&nbsp;<kbd>↓</kbd>&nbsp;<kbd>←</kbd>&nbsp;<kbd>→</kbd></td><td>aim</td></tr>
+            <tr><th>R4</th><td><kbd>Enter</kbd></td><td>place</td></tr>
+            <tr><th>R5</th><td><kbd>R</kbd></td><td>rotate</td></tr>
+            <tr><th>L4</th><td><kbd>F</kbd></td><td>flip hand</td></tr>
+            <tr><th>L5</th><td><kbd>U</kbd></td><td>undo</td></tr>
+            <tr><th>L1</th><td><kbd>Shift</kbd>&nbsp;<kbd>R</kbd></td><td>rotate the other way</td></tr>
+            <tr><th>R1</th><td><kbd>P</kbd></td><td>pass</td></tr>
+            <tr><th>right trackpad</th><td>mouse, as it already is</td><td>aim directly; click places</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        That is a complete game from the buttons alone — including passing,
+        which is not a convenience: when nothing in either hand fits, it is the
+        only legal move.
+      </p>
+
+      <div class="aside">
+        <span class="label">Before you configure anything</span>
+        <p>
+          Reports differ on what the grips do by default, and it varies by
+          Steam version. Some layouts send <kbd>Space</kbd> from R4, which
+          already places. <em>Settings → Controller</em> has a test screen
+          showing which buttons register.
+        </p>
+      </div>
       <div class="aside">
         <span class="label">On the panel</span>
         <p>
@@ -1054,6 +1097,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
             <tr><th><kbd>Shift</kbd>&nbsp;<kbd>R</kbd></th><td>rotate the other way</td></tr>
             <tr><th><kbd>F</kbd></th><td>switch hand — refused, with a message, when that hand is empty</td></tr>
             <tr><th><kbd>U</kbd></th><td>undo; against a computer this steps back over its reply too</td></tr>
+            <tr><th><kbd>P</kbd></th><td>pass</td></tr>
             <tr><th>Pass</th><td>pass the turn</td></tr>
             <tr><th>New game</th><td>restart at the current settings</td></tr>
           </tbody>
