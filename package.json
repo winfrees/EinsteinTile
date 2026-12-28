@@ -7,7 +7,7 @@
   "description": "A two-player abstract strategy game on the Hat aperiodic monotile",
   "scripts": {
     "build": "tsc",
-    "test": "npm run build && node --test build/packages/*/test/*.test.js",
+    "test": "npm run build && node --test \"build/packages/*/test/*.test.js\" \"build/apps/*/test/*.test.js\"",
     "derive": "npm run build && node build/tools/derive-hat.js",
     "serve": "npm run build && node tools/serve.js",
     "icon": "npm run build && node tools/make-icon.js",

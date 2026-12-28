@@ -58,10 +58,10 @@ Put the AppImage somewhere permanent — Steam stores the path, so a shortcut in
 and add it with *Games → Add a Non-Steam Game → Browse*. It then appears in
 Gaming Mode like any other title.
 
-The game wants a pointer and four keys, so in Gaming Mode set the **right
-trackpad to Mouse**, bind the right trigger to left click, and put <kbd>R</kbd>,
-<kbd>F</kbd> and <kbd>U</kbd> on the rear buttons or the face buttons. The
-touchscreen works too: a tap places a tile where you tapped.
+**Nothing needs binding in Steam Input.** The game reads the controller
+itself, so the Deck's own sticks and buttons work the moment it starts — see
+[Controls](#7-controls) for the layout. The touchscreen works too: a tap places
+a tile where you tapped.
 
 The window is clamped to the screen's work area, so on the Deck's 1280×800 panel
 it opens at full size rather than running off the bottom. Gaming Mode runs it
@@ -244,8 +244,37 @@ together. If the first is 0 and the second is not, press <kbd>R</kbd>.
 | *Pass* | pass the turn |
 | *New game* | restart at the current settings |
 
-Two of those deserve a note, because both exist to stop the game *appearing* to
-forbid legal moves:
+### With a controller
+
+Plug in a controller, or play on a Steam Deck, and the bindings below are live
+immediately — there is nothing to configure. The corner readout swaps its
+keyboard hints for button names as soon as a controller is seen.
+
+| Button | Effect |
+| --- | --- |
+| left stick / d-pad | step the selection to the next legal placement that way |
+| **A** | place |
+| **X**, or **RB** | rotate 60°, skipping orientations that fit nowhere |
+| **LB** | rotate the other way |
+| **Y** | switch hand |
+| **B** | undo |
+| **Start** | pass |
+
+A controller does not push a pointer around the board. It steps between the
+legal placements themselves, so every press lands on a playable square and the
+fiddly business of nudging a stick until a tile snaps never arises. Push a
+direction and the selection moves to the nearest legal placement that way;
+at the edge of the board it stays put rather than wrapping round to the far
+side. Hold the direction to repeat.
+
+Rotating or flipping replaces the whole set of legal placements, so the
+selection re-acquires the nearest one rather than vanishing.
+
+Button names follow the Xbox layout, which is what a Deck reports. On a
+PlayStation pad, **A** is ✕, **B** is ○, **X** is □ and **Y** is △.
+
+Two of the keys deserve a note, because both exist to stop the game *appearing*
+to forbid legal moves:
 
 - **R skips dead angles.** In a typical position roughly half of the twelve
   orientations fit nowhere. Cycling blindly through them looked like the board

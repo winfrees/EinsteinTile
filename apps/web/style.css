@@ -145,6 +145,12 @@ main {
 .hud-keys { color: #6b7280; font-size: 11px; margin-top: 2px; }
 .hud-keys kbd { margin-left: 0; }
 
+/* The controller hint lists five bindings where the keyboard hint lists two,
+   so it is allowed to wrap rather than widen the overlay off the screen. A
+   binding and its label must not be split across the break, hence .bind. */
+body[data-pad="on"] .hud-keys { max-width: 300px; line-height: 1.8; }
+.hud-keys .bind { white-space: nowrap; }
+
 @media (max-width: 560px) {
   .hud { top: 8px; right: 8px; padding: 6px 8px; gap: 7px; }
   .hud-tile { width: 42px; height: 42px; }
