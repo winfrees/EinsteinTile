@@ -184,7 +184,7 @@ Details that matter on a Deck specifically:
 | --- | --- |
 | 1280×800 panel | The window is clamped to the display's work area, so it never opens taller than the screen. Gaming Mode runs it fullscreen regardless. |
 | Touchscreen | A tap places a tile. The press position is read from the tap itself, so touch does not depend on a prior mouse-style hover. |
-| Controls | Nothing to configure. The game reads the controller directly, so the Deck's sticks and buttons work on first launch: the stick steps between legal placements, **A** places, **X**/**RB** rotate, **Y** flips hand, **B** undoes, **Start** passes. |
+| Controls | In Gaming Mode, nothing to configure: the game reads the controller directly. The stick steps between legal placements, **A** places, **X**/**RB** rotate, **Y** flips hand, **B** undoes, **Start** passes. In **Desktop Mode** Steam Input turns the pad into a mouse and keyboard before any app sees it, so the buttons hit the desktop instead — play in Gaming Mode with a gamepad template, or use the keyboard controls (arrows aim, <kbd>Enter</kbd> places), which reach every action. The corner hint shows button names only when a controller is actually reaching the game. |
 | FUSE | AppImages self-mount using FUSE. If yours refuses to start, run it as `./EinsteinTile-*.AppImage --appimage-extract-and-run`, or use the `tar.gz` instead. |
 | Sandbox | The AppImage launches with `--no-sandbox`, which is electron-builder's default for this format and what lets it run from an unprivileged path. |
 

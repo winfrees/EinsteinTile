@@ -813,12 +813,40 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
         title.
       </p>
       <p>
-        <strong>Nothing needs binding in Steam Input.</strong> The game reads
+        <strong>In Gaming Mode, nothing needs binding.</strong> The game reads
         the controller itself, so the Deck's own sticks and buttons work from
         the moment it starts — see <a href="#controls">Controls</a> for the
         layout. The touchscreen works too — a tap places a tile where you
         tapped.
       </p>
+      <p>
+        <strong>In Desktop Mode the buttons will do desktop things
+        instead.</strong> That is Steam Input, not the game. On the Linux
+        desktop Steam applies its desktop layout, which turns the pad into a
+        mouse and keyboard before any application sees it, so A, B, X and Y
+        arrive as clicks and keystrokes the desktop acts on, and the game is
+        handed no controller at all.
+      </p>
+      <p>
+        To tell which is happening, look at the hint line in the corner
+        readout. If it shows button names, the game has a controller. If it
+        still shows <kbd>↑↓←→</kbd> and <kbd>R</kbd>, none is reaching it,
+        whatever the pad is doing.
+      </p>
+      <ul class="plain">
+        <li>
+          <strong>Play in Gaming Mode</strong>, and if the buttons still do not
+          reach the game, open the controller settings for the shortcut and
+          choose a <em>gamepad</em> template rather than a keyboard-and-mouse
+          one. That makes Steam present a real pad.
+        </li>
+        <li>
+          <strong>Or use the keyboard controls</strong>, which reach every
+          action: arrows aim, <kbd>Enter</kbd> places. Any Steam layout built
+          on the keyboard template can therefore play, as can a plain keyboard
+          with no controller at all.
+        </li>
+      </ul>
       <div class="aside">
         <span class="label">On the panel</span>
         <p>
@@ -1179,6 +1207,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
             <tr><th>move the mouse</th><td>the held tile follows and snaps to the nearest legal spot</td></tr>
             <tr><th>click</th><td>place the previewed tile</td></tr>
             <tr><th>tap</th><td>on a touchscreen, aims at the tap and places there — no hover needed first</td></tr>
+            <tr><th><kbd>↑</kbd>&nbsp;<kbd>↓</kbd>&nbsp;<kbd>←</kbd>&nbsp;<kbd>→</kbd></th><td>step the selection to the next legal placement that way</td></tr>
+            <tr><th><kbd>Enter</kbd> / <kbd>Space</kbd></th><td>place the selected tile</td></tr>
             <tr><th><kbd>R</kbd></th><td>rotate 60°, <strong>skipping orientations that fit nowhere</strong></td></tr>
             <tr><th><kbd>Shift</kbd>&nbsp;<kbd>R</kbd></th><td>rotate the other way</td></tr>
             <tr><th><kbd>F</kbd></th><td>switch hand — refused, with a message, when that hand is empty</td></tr>
@@ -1188,6 +1218,16 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           </tbody>
         </table>
       </div>
+
+      <p>
+        The arrows and <kbd>Enter</kbd> mean the game is playable with no
+        pointer at all. That matters beyond accessibility: a controller is not
+        always delivered to a game <em>as</em> a controller — on a Linux desktop
+        Steam Input may be translating it into keystrokes first — so the
+        keyboard has to reach everything, or the game becomes unplayable
+        exactly where a controller was supposed to help. Arrows step between
+        legal placements in the same way the stick does, edge rule included.
+      </p>
 
       <h3>With a controller</h3>
 
