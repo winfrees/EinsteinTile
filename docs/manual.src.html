@@ -712,11 +712,11 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
         title.
       </p>
       <p>
-        The game wants a pointer and four keys. In Gaming Mode, set the
-        <strong>right trackpad to Mouse</strong>, bind the right trigger to left
-        click, and put <kbd>R</kbd>, <kbd>F</kbd> and <kbd>U</kbd> on the rear
-        or face buttons. The touchscreen works too — a tap places a tile where
-        you tapped.
+        <strong>Nothing needs binding in Steam Input.</strong> The game reads
+        the controller itself, so the Deck's own sticks and buttons work from
+        the moment it starts — see <a href="#controls">Controls</a> for the
+        layout. The touchscreen works too — a tap places a tile where you
+        tapped.
       </p>
       <div class="aside">
         <span class="label">On the panel</span>
@@ -1030,9 +1030,48 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
         </table>
       </div>
 
+      <h3>With a controller</h3>
+
       <p>
-        Two of those exist specifically to stop the game <em>appearing</em> to
-        forbid legal moves.
+        Plug in a controller, or play on a Steam Deck, and these are live
+        immediately — there is nothing to configure. The corner readout swaps
+        its keyboard hints for button names as soon as a controller is seen.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Button</th><th>Effect</th></tr></thead>
+          <tbody>
+            <tr><th>left stick / d-pad</th><td>step the selection to the next legal placement that way</td></tr>
+            <tr><th>A</th><td>place</td></tr>
+            <tr><th>X, or RB</th><td>rotate 60°, skipping orientations that fit nowhere</td></tr>
+            <tr><th>LB</th><td>rotate the other way</td></tr>
+            <tr><th>Y</th><td>switch hand</td></tr>
+            <tr><th>B</th><td>undo</td></tr>
+            <tr><th>Start</th><td>pass</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        A controller does not push a pointer around the board. It steps between
+        the legal placements themselves, so every press lands somewhere playable
+        and the fiddly business of nudging a stick until a tile snaps never
+        arises. Push a direction and the selection moves to the nearest legal
+        placement that way; at the edge of the board it stays put rather than
+        wrapping round to the far side. Hold the direction to repeat.
+      </p>
+
+      <p>
+        Rotating or flipping replaces the whole set of legal placements, so the
+        selection re-acquires the nearest one rather than vanishing. Button
+        names follow the Xbox layout, which is what a Deck reports; on a
+        PlayStation pad, A is ✕, B is ○, X is □ and Y is △.
+      </p>
+
+      <p>
+        Two of the keys exist specifically to stop the game <em>appearing</em>
+        to forbid legal moves.
       </p>
 
       <ul class="plain">

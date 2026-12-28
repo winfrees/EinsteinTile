@@ -14,6 +14,18 @@ import { outline } from "../../../packages/geometry/src/polykite.js";
 import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
 import { initSandbox } from "./sandbox.js";
 import {
+  BINDING_HINTS,
+  direction,
+  EMPTY_PAD,
+  nearestTarget,
+  type PadAction,
+  type PadSnapshot,
+  pressedActions,
+  RepeatTimer,
+  snapshot,
+  stepTarget,
+} from "./gamepad.js";
+import {
   applyMove,
   boardCells,
   captureThreat,
@@ -384,6 +396,149 @@ function undo(): void {
   render();
 }
 
+function passTurn(): void {
+  if (state.finished || !humanToMove()) return;
+  history.push(cloneGame(state));
+  pass(state);
+  render();
+}
+
+// --- controller --------------------------------------------------------------
+
+/**
+ * A controller selects among the legal placements directly, rather than
+ * driving a pointer across the board.
+ *
+ * Emulating a mouse with a stick is slow and imprecise, and the game already
+ * knows every placement and where it is. Stepping between them means a push
+ * always lands somewhere legal, and the existing preview, snapping and ghost
+ * rendering carry on working untouched: the controller only ever moves the
+ * cursor onto a placement's centre, which is a position the mouse could have
+ * reached anyway.
+ */
+const padRepeat = new RepeatTimer();
+let padPrevious: PadSnapshot = EMPTY_PAD;
+let padLoop = 0;
+
+/** Centres of the placements the controller can currently choose between. */
+function padCandidates(): { moves: Move[]; centres: [number, number][] } {
+  const moves = currentMoves().filter((m) => m.orientation === orientation);
+  return { moves, centres: moves.map((m) => moveCentres.get(m) ?? centreOf(m)) };
+}
+
+/** Put the cursor on a placement, so the existing snap logic selects it. */
+function padSelect(centre: [number, number]): void {
+  cursor = { x: centre[0], y: centre[1] };
+  refreshPreview();
+}
+
+/**
+ * Keep something selected after an action changed what is legal.
+ *
+ * Rotating or flipping replaces the whole candidate set, and the old cursor
+ * may now be nowhere near a placement — which on a controller reads as the
+ * preview vanishing for no reason. Re-acquiring the nearest one keeps a
+ * selection alive at all times.
+ */
+function padReacquire(): void {
+  const { centres } = padCandidates();
+  if (centres.length === 0) return;
+  const from: [number, number] = cursor ? [cursor.x, cursor.y] : [0, 0];
+  const index = nearestTarget(from, centres);
+  if (index !== null) padSelect(centres[index]);
+}
+
+function padAct(action: PadAction): void {
+  switch (action) {
+    case "place":
+      onClick();
+      padReacquire();
+      break;
+    case "rotate-forward":
+      cycleRotation(1);
+      padReacquire();
+      break;
+    case "rotate-back":
+      cycleRotation(-1);
+      padReacquire();
+      break;
+    case "flip":
+      toggleHand();
+      padReacquire();
+      break;
+    case "undo":
+      undo();
+      padReacquire();
+      break;
+    case "pass":
+      passTurn();
+      padReacquire();
+      break;
+  }
+}
+
+function padStep(dir: { x: number; y: number }): void {
+  const { centres } = padCandidates();
+  if (centres.length === 0) return;
+
+  if (!cursor) {
+    padReacquire();
+    return;
+  }
+
+  const index = stepTarget([cursor.x, cursor.y], dir, centres);
+  if (index !== null) padSelect(centres[index]);
+}
+
+function padPoll(now: number): void {
+  const pads = navigator.getGamepads?.() ?? [];
+  const live = [...pads].find((p): p is Gamepad => p !== null && p.connected);
+
+  if (!live) {
+    padPrevious = EMPTY_PAD;
+    padRepeat.update(false, now);
+    padLoop = requestAnimationFrame(padPoll);
+    return;
+  }
+
+  const current = snapshot(live);
+
+  for (const action of pressedActions(padPrevious, current)) padAct(action);
+
+  const dir = direction(current);
+  if (padRepeat.update(dir !== null, now) && dir) padStep(dir);
+
+  padPrevious = current;
+  padLoop = requestAnimationFrame(padPoll);
+}
+
+/**
+ * Hints switch to controller glyphs once a pad appears. The Gamepad API hides
+ * controllers until the page has seen input from one, so this cannot be a
+ * startup check — it has to react to the connection event.
+ */
+function showPadHints(connected: boolean): void {
+  document.body.dataset.pad = connected ? "on" : "off";
+  const keys = document.querySelector(".hud-keys");
+  if (!keys) return;
+  keys.innerHTML = connected
+    ? BINDING_HINTS.map(([b, what]) => `<span class="bind"><kbd>${b}</kbd> ${what}</span>`).join(
+        " · ",
+      )
+    : "<kbd>R</kbd> rotate · <kbd>F</kbd> flip";
+}
+
+window.addEventListener("gamepadconnected", () => {
+  showPadHints(true);
+  padReacquire();
+  if (!padLoop) padLoop = requestAnimationFrame(padPoll);
+});
+
+window.addEventListener("gamepaddisconnected", () => {
+  const remaining = [...(navigator.getGamepads?.() ?? [])].some((p) => p !== null);
+  if (!remaining) showPadHints(false);
+});
+
 // --- rendering ---------------------------------------------------------------
 
 /**
@@ -624,12 +779,7 @@ document.getElementById("new")?.addEventListener("click", newGame);
 document.getElementById("undo")?.addEventListener("click", undo);
 document.getElementById("rotate")?.addEventListener("click", () => cycleRotation(1));
 document.getElementById("flip")?.addEventListener("click", toggleHand);
-document.getElementById("pass")?.addEventListener("click", () => {
-  if (state.finished || !humanToMove()) return;
-  history.push(cloneGame(state));
-  pass(state);
-  render();
-});
+document.getElementById("pass")?.addEventListener("click", passTurn);
 
 document.getElementById("radius")?.addEventListener("change", (e) => {
   boardRadius = Number((e.target as HTMLSelectElement).value);
