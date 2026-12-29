@@ -3,11 +3,11 @@
  *
  *     npm run build
  *     node tools/evolution-study.js check
- *     node tools/evolution-study.js simulate 200 1,2,3 builder
+ *     node tools/evolution-study.js simulate 200 1,2,3 builder 10 1
  *     node tools/evolution-study.js figures
  *
  * `simulate` plays computer games under the proposed rules. Strengths are for
- * Hat, Pair and Crown; 1,1,1 is today's capture rule. Bots look one move ahead:
+ * Hat, Pair and Crown; 1,1,1 is the plain capture rule. Bots look one move ahead:
  * `fighter` values what the shipped evaluation values, `builder` also values
  * Pairs, Crowns and unfinished Crowns.
  */
@@ -26,7 +26,17 @@ const { cellHexCentre, cellNeighbours, hexCentre, transformCell, translateCell }
   await import(b("geometry/src/kite.js"));
 const { hexDiscCells, pack } = await import(b("tiling/src/solver.js"));
 const G = await import(b("rules/src/game.js"));
-const { rng } = await import(b("sim/src/runner.js"));
+
+/** A generator with well-mixed seeds. Finding F-20: the simulator's is not. */
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
+  };
+}
 
 // --- the two forms -----------------------------------------------------------
 // [orientation, a, b]: a Hat in that orientation, moved by hexagon (a, b).
@@ -117,7 +127,8 @@ function slotsAround(tile) {
   return slotMemo.get(key);
 }
 
-const NEED = 11;
+/** Pressure that converts a tile: 10 is the agreed default, 11 is v1.5.1. */
+let NEED = 10;
 function pressure(state, tile, stage, strength) {
   let sum = 0;
   for (const c of slotsAround(tile)) {
@@ -220,16 +231,16 @@ function game(seed, strength, builder, onMove = () => {}) {
   return state;
 }
 
-const seedOf = (i) => 1 + i * 7919;
+const seedOf = (i, start = 1) => start * 1000003 + i;
 
-function simulate(games, strength, builder) {
-  const sum = { conversions: 0, none: 0, crown: 0, first: 0, decided: 0, evolved: 0, tiles: 0 };
+function simulate(games, strength, builder, start) {
+  const sum = { conversions: 0, none: 0, crown: 0, first: 0, level: 0, evolved: 0, tiles: 0 };
   const distinct = new Set();
   let broken = 0;
   for (let i = 0; i < games; i++) {
     let crown = false;
     let moves = "";
-    const end = game(seedOf(i), strength, builder, (before, after, move) => {
+    const end = game(seedOf(i, start), strength, builder, (before, after, move) => {
       moves += `${move.cells};`;
       const was = stages(before);
       const now = stages(after);
@@ -253,7 +264,7 @@ function simulate(games, strength, builder) {
     sum.conversions += converted;
     sum.none += converted === 0;
     sum.crown += crown;
-    sum.decided += lead !== 0;
+    sum.level += lead === 0; // the second player wins these under the agreed rule
     sum.first += lead > 0;
     sum.evolved += [...stages(end).values()].filter((s) => s > 0).length;
     sum.tiles += end.tiles.size;
@@ -261,13 +272,13 @@ function simulate(games, strength, builder) {
   const pct = (a, n) => `${((100 * a) / n).toFixed(1)}%`;
   console.log(
     [
-      `strengths ${strength} ${builder ? "builder" : "fighter"}`,
+      `need ${NEED} seed ${start} strengths ${strength} ${builder ? "builder" : "fighter"}`,
       `games ${games} (${distinct.size} distinct)`,
       `conversions/game ${(sum.conversions / games).toFixed(2)}`,
       `no conversions ${pct(sum.none, games)}`,
       `a Crown appeared ${pct(sum.crown, games)}`,
       `tiles evolved at end ${pct(sum.evolved, sum.tiles)}`,
-      `first seat wins ${pct(sum.first, sum.decided)} of ${sum.decided} decided`,
+      `first player wins ${pct(sum.first, games)}, level ${pct(sum.level, games)}`,
       `own-move violations ${broken}`,
     ].join(" | "),
   );
@@ -308,8 +319,10 @@ function check() {
 
   // At strength 1 the prototype must agree with the shipped engine.
   let positions = 0;
-  for (let i = 0; i < 20; i++) {
-    const real = G.createGame({ boardRadius: 4, captureRule: "soft" });
+  for (let i = 0; i < 40; i++) {
+    NEED = i % 2 ? 11 : 10;
+    const captureShare = NEED === 11 ? 0.75 : 0.7;
+    const real = G.createGame({ boardRadius: 4, captureRule: "soft", captureShare });
     game(seedOf(i), [1, 1, 1], false, (before, after, move) => {
       real.current = before.current;
       G.applyMove(real, move);
@@ -318,6 +331,7 @@ function check() {
       positions++;
     });
   }
+  NEED = 10;
   console.log(`engine parity at strength 1: ${positions} positions agree`);
 
   let turns = 0;
@@ -334,7 +348,7 @@ function check() {
     });
   }
   const pct = (n) => ((100 * n) / turns).toFixed(1);
-  console.log(`fighter games today: a Pair could be made on ${pct(pair)}% of turns, a Crown on ${pct(crown)}%`);
+  console.log(`fighter games at strength 1: a Pair could be made on ${pct(pair)}% of turns, a Crown on ${pct(crown)}%`);
 }
 
 // --- figures -----------------------------------------------------------------
@@ -440,7 +454,7 @@ function figures() {
     { tiles: asTiles(CROWN), minWidth: 11, caption: ["Crown", "4 tiles, strength 3"] },
   ]);
 
-  const SEED = 92;
+  const SEED = 188;
   const TURN = 9;
   game(seedOf(SEED), [1, 2, 3], true, (before, after, move, taken) => {
     if (after.tiles.size !== TURN) return;
@@ -460,15 +474,20 @@ function figures() {
         `after placing ${pressure(asPlaced, t, mid, [1, 2, 3])}, needs ${NEED}; now stage ${stage.get(id)}`,
       );
     }
+    const target = asPlaced.tiles.get(taken[0]);
+    const was = pressure(before, before.tiles.get(taken[0]), stages(before), [1, 2, 3]);
+    const now = pressure(asPlaced, target, mid, [1, 2, 3]);
+    if (was >= NEED || before.current !== 0) throw new Error("pick another example");
     sheet("evolution-turn.svg", "One placement completes a Crown and converts a tile", [
-      { tiles: list(before), minWidth: 21, highlight: taken, caption: ["Before", "Teal's dashed tile: pressure 4, falls at 11"] },
-      { tiles: list(after), minWidth: 21, highlight: [newest], caption: ["After", "Amber places the dashed tile: pressure 12"] },
+      { tiles: list(before), minWidth: 21, highlight: taken, caption: ["Before", `Teal's dashed tile: pressure ${was}, falls at ${NEED}`] },
+      { tiles: list(after), minWidth: 21, highlight: [newest], caption: ["After", `Amber places the dashed tile: pressure ${now}`] },
     ]);
   });
 }
 
-const [command, games = "200", strengths = "1,2,3", bot = "builder"] = process.argv.slice(2);
+const [command, games = "200", strengths = "1,2,3", bot = "builder", need = "10", start = "1"] = process.argv.slice(2);
+NEED = Number(need);
 if (command === "check") check();
-else if (command === "simulate") simulate(Number(games), strengths.split(",").map(Number), bot === "builder");
+else if (command === "simulate") simulate(Number(games), strengths.split(",").map(Number), bot === "builder", Number(start));
 else if (command === "figures") figures();
-else console.log("usage: node tools/evolution-study.js check | simulate [games] [strengths] [bot] | figures");
+else console.log("usage: node tools/evolution-study.js check | simulate [games] [strengths] [bot] [need] [start] | figures");

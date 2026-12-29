@@ -32,8 +32,8 @@ left-handed tiles a clear purpose.
    belong to several, so Pairs can chain into longer pieces.
 3. **Strength.** Each perimeter slot that an attacker holds adds that attacking
    tile's strength to the pressure. A tile converts when the pressure on it
-   reaches 11. Today every slot adds 1, which is the same rule with every
-   strength set to 1.
+   reaches 10, the threshold Seth chose for scoring. Without evolution every
+   slot adds 1, which is the same rule with every strength set to 1.
 4. **Breaking.** Tiles are still captured one at a time. If a tile in a shape is
    captured, the shape breaks and the remaining tiles return to whatever stage
    they still qualify for.
@@ -44,10 +44,11 @@ left-handed tiles a clear purpose.
 
 ![One placement completes a Crown and converts a tile](figures/evolution-turn.svg)
 
-This position is from a computer game played under these rules. Amber holds four
-slots of Teal's dashed tile, for a pressure of 4. Amber's next tile completes a
-Crown without touching the dashed tile. The same four slots now press at 3 each,
-which makes 12, and the tile converts.
+This position is from a computer game played under these rules. Amber holds six
+slots of Teal's dashed tile. Two belong to a Pair, so the pressure is 8. Amber's
+next tile takes three more slots, the pressure reaches 11 and the tile converts.
+Without evolution, nine slots would not be enough. The converted tile then
+completes a Crown for Amber.
 
 ## How it looks
 
@@ -79,27 +80,30 @@ overlap its neighbours or open gaps.
 
 ## What the trial games showed
 
-Each row is 200 computer games on the default board. The *fighter* bot plays for
+Each row is 400 computer games on the default board, 200 from each of two
+starting seeds. All use the scoring Seth chose: 10 to convert, and the second
+player wins when points and tiles are both level. The *fighter* bot plays for
 captures. The *builder* bot also values Pairs and Crowns.
 
 | Strengths (Hat, Pair, Crown) | Bot | Conversions per game | Games with none | Games with a Crown | First player wins |
 | --- | --- | --- | --- | --- | --- |
-| 1, 1, 1 (today) | fighter | 2.06 | 4.0% | 2.5% | 52.0% |
-| 1, 1, 1 (today) | builder | 1.39 | 27.5% | 13.5% | 64.2% |
-| 1, 2, 2 | fighter | 2.50 | 18.5% | 8.0% | 58.7% |
-| 1, 2, 2 | builder | 2.44 | 7.0% | 31.0% | 58.6% |
-| **1, 2, 3 (proposed)** | fighter | 2.55 | 18.5% | 8.0% | 58.7% |
-| **1, 2, 3 (proposed)** | builder | **3.58** | **6.5%** | **31.5%** | 60.7% |
+| 1, 1, 1 (no evolution) | fighter | 3.93 | 0.0% | 6.8% | 45.5% |
+| 1, 1, 1 (no evolution) | builder | 2.78 | 2.8% | 14.8% | 46.8% |
+| 1, 2, 2 | fighter | 3.68 | 17.3% | 15.5% | 49.8% |
+| 1, 2, 2 | builder | 4.84 | 1.5% | 35.3% | 52.8% |
+| **1, 2, 3 (proposed)** | fighter | 3.76 | **17.0%** | 17.8% | 49.0% |
+| **1, 2, 3 (proposed)** | builder | **5.43** | 1.5% | 35.3% | 53.0% |
 
-- **Building pays off.** For the builder, conversions rise from 1.39 to 3.58 per
-  game, and games with none fall from 27.5% to 6.5%.
-- **It does not fix every quiet game.** For the fighter, games with no
-  conversion rise from 4.0% to 18.5%.
-- **The first player may gain.** The first player wins about 59 to 61% of
-  decided games under the proposal. The draft requirement is at most 55%. Each
-  figure is uncertain by about 4 points either way.
-- **Pairs are common and Crowns are rare.** In fighter games under today's rules,
-  a Pair could be made on 66% of turns and a Crown on 0.5%. A Crown has to be
+- **Building pays off.** For the builder, conversions rise from 2.78 to 5.43 per
+  game.
+- **Fighter games can go quiet.** For the fighter, games with no conversion rise
+  from none to 17%. That misses the agreed target of a conversion in at least
+  90% of games, so it needs solving before evolution becomes a default.
+- **Neither seat stands out.** The first player wins 49 to 53% of games under the
+  proposal. That is inside the 55% target, but each figure is uncertain by about
+  5 points either way, so it is not proven.
+- **Pairs are common and Crowns are rare.** In fighter games without
+  evolution, a Pair could be made on 63% of turns and a Crown on 2%. A Crown has to be
   planned.
 
 Both bots look only one move ahead, so these numbers compare rule settings. They
@@ -111,16 +115,18 @@ do not show how people will play.
 | --- | --- | --- |
 | Should any touching group evolve? | No, only the two shapes | Tiles touch their own side almost all the time, so evolution would be automatic |
 | Should a shape be captured as one piece? | No, tile by tile | Joining a new tile to a threatened one could then lose both |
-| Should evolving score points? | Not yet | Early trials with 1 point per Pair tile and 3 per Crown tile left more games without a conversion |
+| Should evolving score points? | Not yet | Early trials, run before the seeding fix and at 11 to convert, had more games without a conversion when Pair tiles scored 1 point and Crown tiles 3 |
 | Is there a fourth stage? | Not yet | The next cluster in the tiling needs roughly 25 to 30 tiles, and each player places about 15 |
 
 ## Building it
 
-1. Add shape recognition and strengths to the rules engine as an option, off by
+1. Merge the scoring change ([PR 24](https://github.com/winfrees/EinsteinTile/pull/24)),
+   which sets the threshold of 10 used here.
+2. Add shape recognition and strengths to the rules engine as an option, off by
    default, with tests for the four safety properties above.
-2. Draw fused outlines and stage marks, and add the preview.
-3. Teach the computer opponent to value Pairs and Crowns.
-4. Playtest, then compare strengths and first-player balance in the simulator
+3. Draw fused outlines and stage marks, and add the preview.
+4. Teach the computer opponent to value Pairs and Crowns.
+5. Playtest, then compare strengths and first-player balance in the simulator
    before turning it on by default.
 
 Stage is always worked out from the board and never stored, so undo and saved
@@ -147,7 +153,7 @@ game:
 ```sh
 npm run build
 node tools/evolution-study.js check
-node tools/evolution-study.js simulate 200 1,2,3 builder
+node tools/evolution-study.js simulate 200 1,2,3 builder 10 1
 node tools/evolution-study.js figures
 ```
 
@@ -155,4 +161,6 @@ The shapes were converted from the
 [hatviz reference implementation](https://github.com/isohedral/hatviz). As a
 separate check, all 4 left-handed Hats in the interior of two patches from this
 repository's own packer sat at the centre of a Crown. With every strength set to
-1, the prototype matched the current engine on all 632 positions compared.
+1, the prototype matched the current engine on all 1,249 positions compared, at
+thresholds of 10 and 11. The prototype has its own random generator because of
+finding F-20 in [VERIFICATION-AND-VALIDATION.md](VERIFICATION-AND-VALIDATION.md).
