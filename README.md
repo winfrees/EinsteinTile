@@ -31,6 +31,7 @@ on.
 | [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) | Rules: turn structure, legality tiers, the two win conditions, the handedness economy, variants. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phased implementation plan, architecture, deliverables, risks. |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | The path from software to physical interactive tiles. |
+| [docs/EVOLUTION.md](docs/EVOLUTION.md) | Design proposal, not built: linked tiles fuse into Pairs and Crowns with more capturing strength. |
 
 ## Running it
 
