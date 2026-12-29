@@ -10,6 +10,7 @@
  *   npm run build && node build/tools/scoring-options.js --games 60 --level search
  *
  *   ... --set first     opening and turn-order rules at 11, 10 and 9 contacts
+ *   ... --set chosen    the rule in force against the one it replaced
  *   ... --set contacts  10, 9 and 8 contacts only
  *
  * Games are spread over worker threads (--threads, default 3).
@@ -20,7 +21,6 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { chooseMove, type Level } from "../packages/ai/src/player.js";
 import {
   applyMove,
-  contactsNeeded,
   createGame,
   DEFAULT_CONFIG,
   type GameConfig,
@@ -46,8 +46,11 @@ interface Rule {
   doubleTurns?: boolean;
 }
 
+/** The rules before the options were compared, which each rule set varies. */
+const BEFORE = { captureRule: "soft", captureShare: 0.75, levelGame: "draw" } as const;
+
 const SCORING: Rule[] = [
-  { name: "today (11 of 14)", config: {} },
+  { name: "before (11 of 14)", config: {} },
   { name: "10 of 14", config: { captureShare: 0.7 } },
   { name: "9 of 14", config: { captureShare: 0.6 } },
   { name: "1 point per tile", config: { tileValue: 1 } },
@@ -70,7 +73,21 @@ const CONTACTS: Rule[] = [10, 9, 8].map((contacts) => ({
   config: { captureShare: contacts / 14 - 0.01 },
 }));
 
-const SETS: Record<string, Rule[]> = { scoring: SCORING, first: FIRST_MOVE, contacts: CONTACTS };
+/** The rule that was chosen, against what it replaced. */
+const CHOSEN: Rule[] = [
+  { name: "before (11 of 14)", config: {} },
+  {
+    name: "now (game defaults)",
+    config: { captureShare: DEFAULT_CONFIG.captureShare, levelGame: DEFAULT_CONFIG.levelGame },
+  },
+];
+
+const SETS: Record<string, Rule[]> = {
+  chosen: CHOSEN,
+  scoring: SCORING,
+  first: FIRST_MOVE,
+  contacts: CONTACTS,
+};
 
 /** Distance of a placement's centre from the middle of the board. */
 function fromCentre(move: Move): number {
@@ -92,7 +109,7 @@ interface Outcome {
   rule: number;
   line: string;
   winner: PlayerId | "draw";
-  by: "score" | "tiles" | "nothing";
+  by: "score" | "tiles" | "second" | "nothing";
   conversions: [number, number];
   tiles: [number, number];
   placed: [number, number];
@@ -119,10 +136,10 @@ function largestGroup(state: GameState, player: PlayerId): number {
   return best;
 }
 
-function play(rules: Rule[], rule: number, game: number, level: Level): Outcome {
+function play(rules: Rule[], rule: number, game: number, level: Level, seed: number): Outcome {
   const { config, opening, doubleTurns } = rules[rule];
-  const random = rng(1 + game);
-  const state = createGame({ boardRadius: 4, captureRule: "soft", ...config });
+  const random = rng(seed + game);
+  const state = createGame({ boardRadius: 4, ...BEFORE, ...config });
   let turn = 0;
   while (!state.finished) {
     if (doubleTurns) state.current = Math.floor((turn + 1) / 2) % 2 === 0 ? 0 : 1;
@@ -186,7 +203,7 @@ function report(rules: Rule[], outcomes: Outcome[]): void {
   });
 
   const breaks: [string, (o: Outcome) => PlayerId | "draw"][] = [
-    ["more tiles held (today)", (o) => larger(o.tiles)],
+    ["more tiles held (before)", (o) => larger(o.tiles)],
     ["same, second seat wins ties", (o) => larger([o.tiles[0], o.tiles[1] + 0.5])],
     ["extra placement not counted", (o) => larger([o.tiles[0] - o.placed[0], o.tiles[1] - o.placed[1]])],
     ["second seat gets 1.5 tiles", (o) => larger([o.tiles[0], o.tiles[1] + 1.5])],
@@ -194,7 +211,7 @@ function report(rules: Rule[], outcomes: Outcome[]): void {
     ["always a draw", () => "draw"],
   ];
   rules.forEach(({ name, opening, doubleTurns, config }, rule) => {
-    if (opening || doubleTurns || config.tileValue) return;
+    if (opening || doubleTurns || config.tileValue || config.levelGame) return;
     const games = outcomes.filter((o) => o.rule === rule);
     const level = games.filter((o) => o.by !== "score");
     const scored = games.filter((o) => o.by === "score");
@@ -218,17 +235,17 @@ if (isMainThread) {
   const games = Number(arg("games", "240"));
   const level = arg("level", "greedy") as Level;
   const threads = Number(arg("threads", "3"));
+  const seed = Number(arg("seed", "1"));
   const set = arg("set", "scoring");
   if (!SETS[set]) throw new Error(`unknown --set "${set}"; try ${Object.keys(SETS).join(" or ")}`);
 
-  const needed = contactsNeeded(14, { captureRule: "soft", captureShare: DEFAULT_CONFIG.captureShare });
-  console.log(`${level} against ${level}, ${games} games per rule, radius 4, ${needed} of 14 today\n`);
+  console.log(`${level} against ${level}, ${games} games per rule, radius 4, seed ${seed}\n`);
 
   const outcomes = await Promise.all(
     Array.from({ length: threads }, (_, thread) =>
       new Promise<Outcome[]>((resolve, reject) => {
         const worker = new Worker(new URL(import.meta.url), {
-          workerData: { games, level, threads, thread, set },
+          workerData: { games, level, threads, thread, set, seed },
         });
         worker.once("message", resolve);
         worker.once("error", reject);
@@ -237,11 +254,11 @@ if (isMainThread) {
   );
   report(SETS[set], outcomes.flat());
 } else {
-  const { games, level, threads, thread, set } = workerData;
+  const { games, level, threads, thread, set, seed } = workerData;
   const rules = SETS[set];
   const out: Outcome[] = [];
   for (let game = thread; game < games; game += threads) {
-    for (let rule = 0; rule < rules.length; rule++) out.push(play(rules, rule, game, level));
+    for (let rule = 0; rule < rules.length; rule++) out.push(play(rules, rule, game, level, seed));
   }
   parentPort!.postMessage(out);
 }

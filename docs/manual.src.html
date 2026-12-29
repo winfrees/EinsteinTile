@@ -581,7 +581,7 @@ html { scroll-behavior: smooth; }
       <ul class="masthead-facts">
         <li>27 right · 4 left</li>
         <li>12 orientations</li>
-        <li>capture at 75%</li>
+        <li>capture at 10 of 14 contacts</li>
         <li>board radius 4</li>
       </ul>
     </div>
@@ -882,8 +882,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       <h3>Soft capture — the default</h3>
       <p>
         An opponent's tile falls to you when you hold
-        <strong>three quarters of its slots</strong>. Only <em>your</em> edges
-        count towards that fraction: the defender's own tiles, empty space and
+        <strong>10 of its 14 slots</strong>. Only <em>your</em> edges
+        count towards that number: the defender's own tiles, empty space and
         the board wall all count against you.
       </p>
 
@@ -919,7 +919,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
             <div class="board-fig">
               <span class="step">Before · <b>Teal to place</b></span>
               <svg viewBox="__BOARD_VB__" role="img"
-                   aria-label="The position before the move. Teal holds __TILE_5_WAS__ of the __TILE_5_TOTAL__ perimeter slots of Amber's tile __TILE_5__, and __TILE_7_WAS__ of __TILE_7_TOTAL__ around tile __TILE_7__ — both short of the three quarters needed.">
+                   aria-label="The position before the move. Teal holds __TILE_5_WAS__ of the __TILE_5_TOTAL__ perimeter slots of Amber's tile __TILE_5__, and __TILE_7_WAS__ of __TILE_7_TOTAL__ around tile __TILE_7__ — both short of the 10 needed.">
                 __BOARD_BEFORE__
               </svg>
             </div>
@@ -942,10 +942,10 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           <b>A cascade, from a real game.</b> Teal places tile&nbsp;__PLACED__ —
           a left-handed one. That alone takes Amber's tile&nbsp;__TILE_5__ from
           __TILE_5_WAS__ of its __TILE_5_TOTAL__ slots to __TILE_5_NOW__ of
-          __TILE_5_TOTAL__, past the three-quarter line, so it turns teal. Now
+          __TILE_5_TOTAL__, reaching the 10 needed, so it turns teal. Now
           teal, tile&nbsp;__TILE_5__ pushes tile&nbsp;__TILE_7__ — stuck at
-          __TILE_7_NOW__ of __TILE_7_TOTAL__ through the placement itself — over
-          the line in turn. Two tiles for one placement, and a four-tile swing on
+          __TILE_7_NOW__ of __TILE_7_TOTAL__ through the placement itself — to
+          10 in turn. Two tiles for one placement, and a four-tile swing on
           the board.
         </figcaption>
       </figure>
@@ -963,24 +963,29 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       </p>
 
       <h3>Where the threshold came from</h3>
-      <p>The 75% share was chosen by sweeping it in the simulator.</p>
+      <p>
+        Ten was chosen by comparing rules in the simulator, with normal playing
+        normal over 400 games each. It makes conversions common and leaves the
+        two seats close to even.
+      </p>
 
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th class="num">captureShare</th><th class="num">Captures / game</th><th>Result</th></tr>
+            <tr><th class="num">Slots needed</th><th class="num">Conversions / game</th><th>Result</th></tr>
           </thead>
           <tbody>
-            <tr><td class="num">0.55</td><td class="num">30.8</td><td class="dim">the board churns; position stops mattering</td></tr>
-            <tr class="pick"><td class="num">0.75</td><td class="num">2.6</td><td>rare, weighty, and worth playing towards</td></tr>
-            <tr><td class="num">0.90</td><td class="num">0.4</td><td class="dim">captures effectively stop happening</td></tr>
+            <tr><td class="num">9</td><td class="num">5.6</td><td class="dim">the second player wins too often</td></tr>
+            <tr class="pick"><td class="num">10</td><td class="num">4.1</td><td>close to even</td></tr>
+            <tr><td class="num">11</td><td class="num">2.2</td><td class="dim">the rule before; the first player wins too often</td></tr>
           </tbody>
         </table>
       </div>
 
       <p>
-        You can move it yourself with <code>?share=0.7</code> in the URL, or from
-        the Sandbox's <em>Share</em> field.
+        You can try another with <code>?share=0.75</code> in the URL, or test it in
+        the Sandbox's <em>Share</em> field. The share is a fraction of the 14
+        slots, rounded up: 0.7 means 10.
       </p>
     </section>
 
@@ -1011,8 +1016,9 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
         The game ends on two consecutive passes, or when nobody can move. The
         higher <strong>final score</strong> wins. Equal scores are broken by
         <strong>tiles held</strong> — a real measure under conversion, since
-        taking a tile moves it from one column to the other. Equal on both is a
-        draw.
+        taking a tile moves it from one column to the other. If those are
+        equal too, <strong>the player who went second wins</strong>. Going first
+        often means placing one more tile, and this makes up for it.
       </p>
 
       <div class="aside">
@@ -1078,7 +1084,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       <h3>Tiles under pressure</h3>
       <p>
         Outlined in red. An outlined tile is close to changing sides, and shows
-        a count such as <em>9/11</em>: the opponent has 9 of the 11 contacts
+        a count such as <em>9/10</em>: the opponent has 9 of the 10 contacts
         needed. At the default share the outline is thin from 6 contacts and
         thick from 9.
       </p>
@@ -1233,7 +1239,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       </div>
 
       <p>
-        Measured at radius 4 under soft capture, <strong>deep beats normal 75%
+        Measured at radius 4 under the earlier 11-slot rule, <strong>deep beats normal 75%
         of the time and easy 100%</strong>. The <em>Speed</em> dropdown controls
         how long the computer pauses before moving — instant, fast, normal,
         slow — purely for watchability.

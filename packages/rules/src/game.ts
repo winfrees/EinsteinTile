@@ -68,13 +68,20 @@ export interface GameConfig {
    * Under soft rules, the share of a tile's perimeter an opponent must hold to
    * take it.
    *
-   * Swept over AI self-play at radius 4 (captures per game, share of placed
-   * tiles taken): 0.55 -> 30.8 (58%), 0.67 -> 24.0 (49%), 0.80 -> 13.8 (32%),
-   * 0.90 -> 0.4 (1%). Below about 0.7 the board churns, tiles taken as fast as
-   * they are placed; at 0.9 capture stops happening and games fall back to the
-   * tile-count tiebreak. Three quarters sits in the middle.
+   * It acts in whole contacts of a tile's 14, so 0.7 means 10 of them, and any
+   * share from 0.65 to 0.71 is the same rule. Conversions per game at radius 4,
+   * normal against normal: 11 contacts 2.2, 10 contacts 4.1, 9 contacts 5.6.
+   * Ten also leaves the two seats closest to even. See docs/SCORING-OPTIONS.md.
    */
   captureShare: number;
+  /**
+   * Who wins when points and tiles held are both level.
+   *
+   *   second — the player who went second. Going first often means placing one
+   *            more tile, which wins level games; this offsets it.
+   *   draw   — nobody.
+   */
+  levelGame: "second" | "draw";
 }
 
 export interface Tile {
@@ -126,7 +133,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   conversionBonus: 0.05,
   tileValue: 0,
   captureRule: "strict",
-  captureShare: 0.75,
+  captureShare: 0.7,
+  levelGame: "second",
 };
 
 export function createGame(config: Partial<GameConfig> = {}): GameState {
@@ -532,8 +540,10 @@ export function cloneGame(g: GameState): GameState {
 export interface Standing {
   /** Who is ahead, or "draw" when nothing separates the players. */
   leader: PlayerId | "draw";
-  /** What puts them ahead: the score, or tiles held once scores are level. */
-  by: "score" | "tiles" | "nothing";
+  /**
+   * What puts them ahead: the score, then tiles held, then having gone second.
+   */
+  by: "score" | "tiles" | "second" | "nothing";
 }
 
 /**
@@ -548,7 +558,11 @@ export function standing(state: GameState): Standing {
   // Equal points: the larger holding wins. Under conversion this is a real
   // measure, since taking a tile moves it from one column to the other.
   const [ta, tb] = tileCounts(state);
-  if (ta === tb) return { leader: "draw", by: "nothing" };
+  if (ta === tb) {
+    return state.config.levelGame === "second"
+      ? { leader: 1, by: "second" }
+      : { leader: "draw", by: "nothing" };
+  }
   return { leader: ta > tb ? 0 : 1, by: "tiles" };
 }
 

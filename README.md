@@ -244,7 +244,7 @@ uses a single handedness. Exactly one candidate survives, and
 
 Pick an opponent for Teal in the *Setup* tab: *easy* plays at random, *normal* takes
 the best position after one move, *deep* searches a ply further. Measured at
-radius 4 with soft capture, *deep* beats *normal* 75% of the time and *easy*
+radius 4 under the earlier 11-contact rule, *deep* beats *normal* 75% of the time and *easy*
 100%. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
 
 ```sh
@@ -297,8 +297,8 @@ The strict rule — every neighbouring tile must be yours — fires essentially
 never: 91% of tiles end up touching one of their owner's own tiles, which makes
 them permanently immune. Measured captures per game: **0.00**.
 
-The default soft rule instead asks that an opponent hold three quarters of a
-tile's perimeter, counting **only their own edges** towards it. The defender's
+The default soft rule instead asks that an opponent hold 10 of the 14
+contacts around a tile, counting **only their own edges** towards it. The defender's
 tiles, empty space and the board wall all count against the attacker, so
 reinforcing your own threatened tile always helps and can never hand it over —
 a property an earlier majority-plus-enclosure formulation got backwards, since
@@ -306,8 +306,8 @@ filling the last gap yourself completed the ring.
 
 A captured tile **converts** rather than disappearing: it changes colour and
 stays, so each capture is a two-tile swing, and conversions cascade into
-neighbours. Each one also lifts the final total by 5%. Measured at radius 4,
-conversion gives 2.6 captures per game against 11.1 under removal — rarer but
+neighbours. Each one also lifts the final total by 5%. Measured at radius 4
+and 11 contacts, conversion gives 2.6 captures per game against 11.1 under removal — rarer but
 far weightier, since a turned tile immediately defends itself. Details, the
 threshold sweep and the regression tests are in
 [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) section 4.

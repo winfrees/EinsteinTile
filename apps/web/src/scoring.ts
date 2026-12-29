@@ -38,6 +38,9 @@ export function resultText(state: GameState): string {
 
   const loser: PlayerId = leader === 0 ? 1 : 0;
   const name = PLAYER_NAMES[leader];
+  if (by === "second") {
+    return `${name} wins by going second. ${level}, and both hold ${plural(tiles[0], "tile")}.`;
+  }
   if (by === "tiles") {
     return `${name} wins on tiles held, ${tiles[leader]} to ${tiles[loser]}. ${level}, so tiles held decides.`;
   }
@@ -54,6 +57,9 @@ export function standingText(state: GameState): string {
   const { leader, by } = standing(state);
   const tiles = tileCounts(state);
   if (leader === "draw") return "Level on points and on tiles held.";
+  if (by === "second") {
+    return `Level on points and on tiles held, so ${PLAYER_NAMES[leader]} is ahead for going second.`;
+  }
   const loser: PlayerId = leader === 0 ? 1 : 0;
   return by === "score"
     ? `${PLAYER_NAMES[leader]} leads on points.`
@@ -98,7 +104,7 @@ export function outlineText(state: GameState): string {
 
 /** The scoring rules in force, one per line. */
 export function scoringRules(state: GameState): string[] {
-  const { captureValue, conversionBonus, tileValue } = state.config;
+  const { captureValue, conversionBonus, levelGame, tileValue } = state.config;
   const worth = (n: number) => Math.round(captureValue * n * (1 + conversionBonus * n));
   const lines = [
     "You score by converting the opponent's tiles to your colour.",
@@ -106,5 +112,8 @@ export function scoringRules(state: GameState): string[] {
   ];
   if (tileValue > 0) lines.push(`Each tile you hold at the end: ${plural(tileValue, "point")}.`);
   lines.push("Most points wins. If points are level, whoever holds more tiles wins.");
+  if (levelGame === "second") {
+    lines.push(`If tiles are level too, ${PLAYER_NAMES[1]} wins, to make up for going second.`);
+  }
   return lines;
 }

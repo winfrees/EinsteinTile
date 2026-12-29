@@ -329,6 +329,7 @@ test("a tile falls at exactly the contacts shown, and not one sooner", () => {
 test("the threshold is a whole number of contacts", () => {
   const needed = (captureShare: number) => contactsNeeded(14, { captureRule: "soft", captureShare });
   assert.deepEqual([0.6, 0.7, 0.75, 1].map(needed), [9, 10, 11, 14]);
+  assert.equal(contactsNeeded(14, { ...createGame().config, captureRule: "soft" }), 10);
   assert.equal(contactsNeeded(14, { captureRule: "strict", captureShare: 0.5 }), 14);
 });
 
@@ -347,12 +348,16 @@ test("the reason for a result matches the rule that decided it", () => {
     [set([10, 20], [1, 2], [0, 0, 0, 1]), 1, "score"],
     [set([0, 0], [0, 0], [0, 0, 1]), 0, "tiles"],
     [set([10, 10], [1, 1], [0, 1, 1]), 1, "tiles"],
-    [set([0, 0], [0, 0], [0, 1]), "draw", "nothing"],
+    [set([0, 0], [0, 0], [0, 1]), 1, "second"],
   ];
   for (const [g, leader, by] of cases) {
     assert.deepEqual(standing(g), { leader, by });
     assert.equal(winner(g), leader);
   }
+
+  const drawn = set([10, 10], [1, 1], [0, 1]);
+  drawn.config = { ...drawn.config, levelGame: "draw" };
+  assert.deepEqual(standing(drawn), { leader: "draw", by: "nothing" });
 });
 
 test("points for tiles held are off by default and flat when on", () => {

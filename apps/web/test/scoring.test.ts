@@ -59,6 +59,10 @@ test("level scores that are not zero are still explained", () => {
   );
   assert.equal(
     resultText(finish(position([15, 15], [0, 0]))),
+    "Teal wins by going second. Nobody converted a tile, and both hold 15 tiles.",
+  );
+  assert.equal(
+    resultText(finish(position([15, 15], [0, 0], { levelGame: "draw" }))),
     "Drawn. Nobody converted a tile, and both hold 15 tiles.",
   );
 });
@@ -67,6 +71,10 @@ test("during play the leader is named, and the result is not", () => {
   const state = position([5, 4], [0, 0]);
   assert.equal(resultText(state), "");
   assert.equal(standingText(state), "Points are level. Amber leads on tiles held, 5 to 4.");
+  assert.equal(
+    standingText(position([5, 5], [0, 0])),
+    "Level on points and on tiles held, so Teal is ahead for going second.",
+  );
   assert.equal(standingText(position([4, 5], [1, 0])), "Amber leads on points.");
   assert.equal(standingText(finish(state)), "");
 });
@@ -81,7 +89,8 @@ test("a conversion is announced with what it earned", () => {
 });
 
 test("the outline legend and scoring rules follow the settings in force", () => {
-  assert.match(outlineText(position([0, 0], [0, 0])), /has 11 of its 14 contacts.*thin from 6 and thick from 9/);
+  assert.match(outlineText(position([0, 0], [0, 0])), /has 10 of its 14 contacts.*thin from 6 and thick from 9/);
+  assert.match(outlineText(position([0, 0], [0, 0], { captureShare: 0.75 })), /has 11 of its 14 contacts/);
   assert.match(outlineText(position([0, 0], [0, 0], { captureShare: 0.6 })), /has 9 of its 14 contacts/);
   assert.match(outlineText(position([0, 0], [0, 0], { captureRule: "strict" })), /strict/);
 
