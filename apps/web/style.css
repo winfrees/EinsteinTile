@@ -20,30 +20,44 @@ body {
   font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* One screen: the page never scrolls. The board takes whatever height is left
+   and a tab with more to say than fits scrolls inside itself. */
 main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 24px;
-  padding: 24px;
-  min-height: 100vh;
-  align-items: start;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  height: 100vh;
+  height: 100dvh;
 }
 
-@media (max-width: 900px) {
-  main { grid-template-columns: 1fr; }
+.board-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.board-pane { min-width: 0; }
+.board-wrap { flex: 1; min-height: 0; }
 
 #board {
   width: 100%;
-  height: auto;
-  max-height: 88vh;
+  height: 100%;
   display: block;
   background: #101216;
   border: 1px solid var(--line);
   border-radius: 10px;
   touch-action: none;
+}
+
+@media (max-width: 720px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
 }
 
 /* The kite grid: visible enough to read the geometry, quiet enough to ignore. */
@@ -97,6 +111,14 @@ main {
 .ghost.p1 { fill: var(--p1); stroke: var(--p1); }
 .ghost.reflected { stroke-width: 2.6; }
 
+/* The placement a turn opens with: an outline only, so it reads as an offer
+   and not as a tile already down. */
+.ghost.suggested {
+  fill-opacity: 0.1;
+  stroke-width: 2.4;
+  stroke-dasharray: 6 3;
+}
+
 /* Floating under the cursor where no legal placement exists: still fully
    legible as a shape, but clearly not a placement. */
 .ghost.blocked {
@@ -108,22 +130,11 @@ main {
 
 /* --- orientation readout --------------------------------------------------- */
 
-.board-wrap { position: relative; }
-
 .hud {
-  position: absolute;
-  top: 12px;
-  right: 12px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px 8px 8px;
-  background: rgba(28, 31, 37, 0.92);
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  backdrop-filter: blur(3px);
-  pointer-events: none;
-  user-select: none;
+  margin-top: 8px;
 }
 
 .hud-tile { width: 58px; height: 58px; display: block; }
@@ -145,22 +156,17 @@ main {
 .hud-keys { color: #6b7280; font-size: 11px; margin-top: 2px; }
 .hud-keys kbd { margin-left: 0; }
 
-/* The hint lists four or five bindings, so it is allowed to wrap rather than
-   widen the overlay off the screen — which it otherwise does at exactly the
-   Steam Deck's 1280px panel width. A binding and its label must not be split
-   across the break, hence .bind. */
-.hud-keys { max-width: 300px; line-height: 1.8; }
+/* The hint wraps, but a binding and its label must not be split across the
+   break, hence .bind. */
+.hud-keys { line-height: 1.7; }
 .hud-keys .bind { white-space: nowrap; }
 
-@media (max-width: 560px) {
-  .hud { top: 8px; right: 8px; padding: 6px 8px; gap: 7px; }
-  .hud-tile { width: 42px; height: 42px; }
-  .hud-keys { display: none; }
-}
-
 .message {
-  min-height: 1.4em;
-  margin: 10px 2px 0;
+  /* Room for two lines is always kept, so a message never resizes the board. */
+  height: 3em;
+  line-height: 1.5;
+  overflow: hidden;
+  margin: 8px 2px 0;
   color: var(--muted);
   font-size: 13px;
 }
@@ -169,26 +175,62 @@ main {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 18px;
-  position: sticky;
-  top: 24px;
+  padding: 14px 16px 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-h1 { margin: 0; font-size: 19px; letter-spacing: 0.2px; }
+h1 { margin: 0 0 4px; font-size: 13px; font-weight: 600; letter-spacing: 0.2px; color: var(--muted); }
 h2 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-.sub { margin: 4px 0 16px; color: var(--muted); font-size: 13px; }
 
-.turn-box {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 14px;
-}
 .turn { font-weight: 600; font-size: 16px; }
 body[data-player="0"] .turn { color: var(--p0); }
 body[data-player="1"] .turn { color: var(--p1); }
 .result { color: var(--ink); font-size: 13px; }
-.orientation { color: var(--muted); font-size: 12px; margin-top: 4px; }
+
+.strip-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.strip-scores div { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.strip-scores .p0 { color: var(--p0); }
+.strip-scores .p1 { color: var(--p1); }
+.strip-scores b { font-size: 16px; margin: 0 4px; font-variant-numeric: tabular-nums; }
+.strip-scores span { color: var(--muted); font-size: 12px; }
+
+.tabs { display: flex; margin: 12px -16px 0; padding: 0 10px; border-bottom: 1px solid var(--line); }
+.tabs button {
+  flex: 1;
+  padding: 8px 2px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--muted);
+}
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -16px;
+  padding: 14px 16px 16px;
+}
+.tab-panel p { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+
+.setup-grid { display: grid; gap: 8px; }
+.setup-grid .radius { justify-content: space-between; }
+.setup-grid select { width: 180px; }
+
+@media (max-width: 720px) {
+  .hud-keys { display: none; }
+}
 
 .controls { display: flex; flex-wrap: wrap; gap: 6px; }
 button, select {
@@ -213,14 +255,17 @@ kbd {
 }
 .radius { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 
-.scores { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 13px; }
+.scores { width: 100%; border-collapse: collapse; font-size: 13px; }
+.controls + .scores { margin-top: 14px; }
+.scores + p { margin-top: 14px; }
 .scores th, .scores td { text-align: right; padding: 5px 4px; border-bottom: 1px solid var(--line); }
 .scores thead th:nth-child(2) { color: var(--p0); }
 .scores thead th:nth-child(3) { color: var(--p1); }
+.scores thead th:first-child { text-align: left; }
 .scores tbody th { text-align: left; font-weight: 400; color: var(--muted); }
 .scores tr.scarce td { color: #f0c987; font-weight: 600; }
 
-.note { font-size: 12px; color: var(--muted); margin-top: 14px; }
+.tab-panel .note { font-size: 12px; margin-top: 14px; }
 
 .threats { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .threats li { padding: 4px 0; border-bottom: 1px solid var(--line); }
@@ -229,10 +274,10 @@ kbd {
 .swatch.p0 { background: var(--p0); }
 .swatch.p1 { background: var(--p1); }
 
-.legal { font-size: 12px; color: var(--muted); margin-top: 14px; }
+.tab-panel .legal { font-size: 12px; margin-top: 14px; }
 
 /* Licence notice: quieter than the rules text above it, but legible. */
-.licence {
+.tab-panel .licence {
   font-size: 11.5px;
   line-height: 1.5;
   color: var(--muted);
@@ -243,13 +288,7 @@ kbd {
 .licence a { color: var(--muted); }
 .licence a:hover, .licence a:focus-visible { color: var(--ink); }
 
-details { margin-top: 16px; font-size: 13px; color: var(--muted); }
-summary { cursor: pointer; color: var(--ink); }
-details p { margin: 8px 0; }
-
 /* --- sandbox --------------------------------------------------------------- */
-
-.sandbox { margin-top: 20px; }
 
 .sim-grid {
   display: grid;

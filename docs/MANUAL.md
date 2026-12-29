@@ -71,7 +71,7 @@ and keystrokes that the desktop acts on, and the game is handed no controller
 at all.
 
 There is a quick way to tell which is happening: **look at the hint line in the
-corner readout.** If it shows button names, the game has a controller. If it
+readout beside the board.** If it shows button names, the game has a controller. If it
 still shows <kbd>↑↓←→</kbd> and <kbd>R</kbd>, no controller is reaching it,
 whatever the pad is doing.
 
@@ -245,10 +245,31 @@ which usually means on who got more tiles down before the board filled.
 
 ## 6. Reading the screen
 
-**The board.** Your tile follows the cursor at all times. It snaps to the
-nearest legal position in your colour; when no legal position is within reach
-it floats free in grey. What you see is what gets placed — clicking places the
-previewed tile, so there is never a mismatch between preview and result.
+Everything is on one screen, which never scrolls. The board is on the left, with
+a line under it for hints and messages. On the right, the turn, the tile you are
+holding, both scores and the tiles each side holds are always visible. Below
+them are five tabs:
+
+| Tab | What is in it |
+| --- | --- |
+| **Play** | rotate, flip, undo, pass and new game; tiles left; tiles close to converting |
+| **Setup** | board size, who plays each seat, computer speed, capture rule |
+| **Scoring** | the full score breakdown and how conversion works |
+| **Sandbox** | computer-against-computer batches (section 9) |
+| **Help** | a short version of the rules, and the licence |
+
+The board stays in view whichever tab is open. In a small window a long tab
+scrolls inside itself.
+
+**The board.** Each turn opens with your tile outlined on a legal spot beside the
+last tile placed, turned if necessary so that it fits there. It never switches
+hand to do so. If nothing in that hand fits beside the last tile, the outline
+appears at the nearest spot that does fit.
+
+Move the mouse and the tile follows it, snapping to the nearest legal position in
+your colour; when no legal position is within reach it floats free in grey. What
+you see is what gets placed — clicking places the previewed tile, so there is
+never a mismatch between preview and result.
 
 **Tile numbers.** Every placed tile carries its number, so the final position
 can be discussed and read back. Hovering a tile reports its owner, its hand,
@@ -257,7 +278,7 @@ and how far along the way to capture it is.
 **Tiles under pressure** are outlined in warning red: thinly once an attacker
 holds 55% of their perimeter, heavily at 85%.
 
-**The orientation readout** sits in the top corner of the board. It draws the
+**The orientation readout** sits under the turn, beside the board. It draws the
 tile you are holding at its true orientation and states:
 
 - **Right-handed** / **Left-handed** — left-handed tiles are drawn in a paler
@@ -283,7 +304,7 @@ together. If the first is 0 and the second is not, press <kbd>R</kbd>.
 | Control | Effect |
 | --- | --- |
 | move the mouse | the held tile follows and snaps to the nearest legal spot |
-| click | place the previewed tile |
+| click | place the previewed tile; the second click of a double-click is ignored |
 | tap (touchscreen) | aims at the tap and places there, with no hover needed first |
 | <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> | step the selection to the next legal placement that way |
 | <kbd>Enter</kbd> or <kbd>Space</kbd> | place the selected tile |
@@ -295,10 +316,15 @@ together. If the first is 0 and the second is not, press <kbd>R</kbd>.
 | *Pass* | pass the turn |
 | *New game* | restart at the current settings |
 
+While a button, menu or number field has focus, the keys work that control and not
+the board. Using a control with the mouse hands the keyboard straight back to the
+board; from the keyboard, press <kbd>Esc</kbd>. <kbd>←</kbd> and <kbd>→</kbd>
+move between tabs when a tab has focus.
+
 ### With a controller
 
 Plug in a controller, or play on a Steam Deck, and the bindings below are live
-immediately — there is nothing to configure. The corner readout swaps its
+immediately — there is nothing to configure. The readout swaps its
 keyboard hints for button names as soon as a controller is seen.
 
 | Button | Effect |
@@ -369,7 +395,7 @@ terms are squared, so a tile at 90% matters much more than two at 45%.
 ## 9. Sandbox — running batches
 
 Set both seats to an AI and press play to watch a single game. To gather data
-instead, open **Sandbox** in the sidebar.
+instead, open the **Sandbox** tab.
 
 Pick the two levels, the number of games, a seed, and any rule settings you want
 to vary — radius, capture share, rule, conversion mode, bonus, and both
@@ -492,7 +518,7 @@ covered. If you want it for something commercial, ask.
 
 Passing the terms along is itself a condition of the licence to distribute, so
 `LICENSE.md` travels inside the packaged builds and the notice appears in the
-app's sidebar.
+app's *Help* tab.
 
 ## 14. Further reading
 

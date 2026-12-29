@@ -13,6 +13,8 @@ import { type Pt, toCartesian } from "../../../packages/geometry/src/point.js";
 import { outline } from "../../../packages/geometry/src/polykite.js";
 import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
 import { initSandbox } from "./sandbox.js";
+import { startPlacement } from "./start.js";
+import { initTabs } from "./tabs.js";
 import {
   BINDING_HINTS,
   direction,
@@ -87,7 +89,7 @@ function pathOf(loop: Pt[]): string {
 }
 
 // --- the oriented tile, detached from the lattice -----------------------------
-// The floating cursor tile and the corner readout both need the Hat's outline
+// The floating cursor tile and the readout both need the Hat's outline
 // at a given orientation, positioned freely rather than snapped to cells. Each
 // orientation is projected once and cached, centred on its bounding box so it
 // sits under the cursor rather than beside it.
@@ -159,6 +161,8 @@ function newGame(): void {
   orientation = 0;
   hover = null;
   cursor = null;
+  pressedAt = null;
+  aiming = "suggested";
   drawGrid();
   render();
 }
@@ -186,7 +190,6 @@ function scheduleAi(): void {
     if (move) applyMove(state, move);
     else pass(state);
     aiThinking = false;
-    hover = null;
     render();
   }, aiDelayMs);
 }
@@ -318,7 +321,7 @@ function onClick(): void {
   }
   history.push(cloneGame(state));
   applyMove(state, hover);
-  hover = null;
+  aiming = "suggested";
   render();
 }
 
@@ -379,7 +382,8 @@ function toggleHand(): void {
 }
 
 function refreshPreview(): void {
-  hover = nearestMove();
+  if (aiming === "suggested") suggest(true);
+  else hover = nearestMove();
   renderGhost();
   renderStatus();
 }
@@ -391,7 +395,7 @@ function undo(): void {
   const prev = history.pop();
   if (!prev) return;
   state = prev;
-  hover = null;
+  aiming = "suggested";
   aiThinking = false;
   render();
 }
@@ -400,6 +404,7 @@ function passTurn(): void {
   if (state.finished || !humanToMove()) return;
   history.push(cloneGame(state));
   pass(state);
+  aiming = "suggested";
   render();
 }
 
@@ -441,8 +446,57 @@ function selectionCandidates(): { moves: Move[]; centres: [number, number][] } {
  * reads as the game breaking. A mouse must not: the ghost belongs under the
  * pointer, and moving it somewhere the player is not pointing is worse than
  * showing nothing.
+ *
+ * "suggested" is how every turn starts, before the player has aimed at all:
+ * the game itself picks a placement beside the last tile.
  */
-let aiming: "pointer" | "stepped" = "pointer";
+let aiming: "pointer" | "stepped" | "suggested" = "suggested";
+
+/** Where the mouse last placed a tile; it is still resting there afterwards. */
+let pressedAt: { x: number; y: number } | null = null;
+let pressedAtMs = -Infinity;
+
+/** A second press this soon is a double-click, not a second move. */
+const DOUBLE_PRESS_MS = 350;
+
+/** The tile placed most recently, whoever placed it. */
+function lastTileCells(): readonly Cell[] | null {
+  let last: { id: number; cells: readonly Cell[] } | null = null;
+  for (const tile of state.tiles.values()) if (!last || tile.id > last.id) last = tile;
+  return last?.cells ?? null;
+}
+
+/** Preview the turn's opening placement, beside the last tile. */
+function suggest(keepOrientation: boolean): void {
+  hover = null;
+  cursor = null;
+  if (state.finished || !humanToMove()) return;
+  hover = startPlacement(
+    currentMoves(),
+    lastTileCells(),
+    orientation,
+    centreOfCells,
+    keepOrientation,
+  );
+  if (!hover) return;
+  orientation = hover.orientation;
+  const [x, y] = centreOf(hover);
+  cursor = { x, y }; // so arrows and the stick step from here
+}
+
+/**
+ * Choose the preview for a new position. A pointer that was moved during the
+ * computer's turn is already aiming, so it is left alone if it has a legal
+ * spot; otherwise the turn opens with a suggestion.
+ */
+function openTurn(): void {
+  if (aiming === "pointer") {
+    hover = nearestMove();
+    if (hover || !humanToMove()) return;
+  }
+  aiming = "suggested";
+  suggest(false);
+}
 
 /** Put the cursor on a placement, so the existing snap logic selects it. */
 function selectAt(centre: [number, number]): void {
@@ -453,7 +507,7 @@ function selectAt(centre: [number, number]): void {
 
 /** Recover the selection after an action changed what is legal. */
 function keepSelectionAlive(): void {
-  if (aiming === "stepped" && !hover) reacquireSelection();
+  if (aiming === "stepped" && !hover && humanToMove()) reacquireSelection();
 }
 
 /**
@@ -476,27 +530,27 @@ function padAct(action: PadAction): void {
   switch (action) {
     case "place":
       onClick();
-      reacquireSelection();
+      keepSelectionAlive();
       break;
     case "rotate-forward":
       cycleRotation(1);
-      reacquireSelection();
+      keepSelectionAlive();
       break;
     case "rotate-back":
       cycleRotation(-1);
-      reacquireSelection();
+      keepSelectionAlive();
       break;
     case "flip":
       toggleHand();
-      reacquireSelection();
+      keepSelectionAlive();
       break;
     case "undo":
       undo();
-      reacquireSelection();
+      keepSelectionAlive();
       break;
     case "pass":
       passTurn();
-      reacquireSelection();
+      keepSelectionAlive();
       break;
   }
 }
@@ -605,7 +659,7 @@ function render(): void {
   invalidateMoves();
   scheduleAi();
   ensurePlayableOrientation();
-  hover = nearestMove();
+  openTurn();
   renderTiles();
   renderGhost();
   renderStatus();
@@ -664,7 +718,7 @@ function centreOfCells(cells: readonly Cell[]): [number, number] {
  */
 function renderGhost(): void {
   ghostLayer.replaceChildren();
-  if (state.finished) return;
+  if (state.finished || !humanToMove()) return;
 
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   const reflected = orientation >= 6 ? " reflected" : "";
@@ -673,7 +727,7 @@ function renderGhost(): void {
     const loop = outline(hover.cells);
     if (!loop) return;
     path.setAttribute("d", pathOf(loop));
-    path.setAttribute("class", `ghost p${state.current}${reflected}`);
+    path.setAttribute("class", `ghost p${state.current}${reflected}${aiming === "suggested" ? " suggested" : ""}`);
   } else if (cursor) {
     path.setAttribute("d", polyPath(ORIENTED[orientation], cursor.x, cursor.y));
     path.setAttribute("class", `ghost blocked${reflected}`);
@@ -684,7 +738,7 @@ function renderGhost(): void {
   ghostLayer.appendChild(path);
 }
 
-/** Corner readout: the tile at true orientation, plus hand and rotation. */
+/** Readout beside the board: the tile at true orientation, plus hand and rotation. */
 function renderHud(): void {
   const pad = 6;
   const half = ORIENTED_EXTENT + pad;
@@ -716,7 +770,6 @@ function text(id: string, value: string): void {
 function renderStatus(): void {
   renderHud();
   const w = winner(state);
-  const hand = handOf(orientation);
 
   text(
     "turn",
@@ -736,12 +789,13 @@ function renderStatus(): void {
           : `${PLAYER_NAMES[w]} wins.`
       : "",
   );
-  text("orientation", `${hand}-handed, rotation ${orientation % 6}`);
 
   const tiles = tileCounts(state);
   for (const p of [0, 1] as PlayerId[]) {
     const bonus = Math.round(state.config.conversionBonus * state.captures[p] * 100);
     text(`score-${p}`, String(finalScore(state, p)));
+    text(`strip-score-${p}`, String(finalScore(state, p)));
+    text(`strip-tiles-${p}`, `${tiles[p]} tile${tiles[p] === 1 ? "" : "s"}`);
     text(`bonus-${p}`, bonus > 0 ? `+${bonus}%` : "—");
     text(`tiles-${p}`, String(tiles[p]));
     text(`captures-${p}`, String(state.captures[p]));
@@ -801,8 +855,14 @@ function flashMessage(msg: string): void {
 
 document.getElementById("new")?.addEventListener("click", newGame);
 document.getElementById("undo")?.addEventListener("click", undo);
-document.getElementById("rotate")?.addEventListener("click", () => cycleRotation(1));
-document.getElementById("flip")?.addEventListener("click", toggleHand);
+document.getElementById("rotate")?.addEventListener("click", () => {
+  cycleRotation(1);
+  keepSelectionAlive();
+});
+document.getElementById("flip")?.addEventListener("click", () => {
+  toggleHand();
+  keepSelectionAlive();
+});
 document.getElementById("pass")?.addEventListener("click", passTurn);
 
 document.getElementById("radius")?.addEventListener("change", (e) => {
@@ -845,8 +905,36 @@ const ARROWS: Record<string, { x: number; y: number }> = {
   ArrowDown: { x: 0, y: 1 },
 };
 
+/** Anything that uses the keyboard itself, the tabs and their panels included. */
+const KEYED = "input, select, textarea, button, a, summary, [role=tabpanel]";
+
+/**
+ * Hand the keyboard back to the board once a control has been used with the
+ * mouse or a tap. Otherwise Enter after clicking *Rotate* would rotate again
+ * instead of placing. Someone who tabbed to a control keeps their place.
+ */
+let lastInput: "pointer" | "key" = "key";
+window.addEventListener("pointerdown", () => (lastInput = "pointer"), true);
+window.addEventListener("keydown", () => (lastInput = "key"), true);
+
+function releaseFocus(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+document.addEventListener("click", (e) => {
+  const target = e.target as Element;
+  if (lastInput === "pointer" && !target.closest("input, select, textarea, label")) releaseFocus();
+});
+document.addEventListener("change", (e) => {
+  if (lastInput === "pointer" && e.target instanceof HTMLSelectElement) releaseFocus();
+});
+
 window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+  if (e.target instanceof Element && e.target.closest(KEYED)) {
+    if (e.key === "Escape") releaseFocus();
+    return;
+  }
 
   const arrow = ARROWS[e.key];
   if (arrow) {
@@ -861,7 +949,7 @@ window.addEventListener("keydown", (e) => {
     if (!cursor) reacquireSelection();
     else {
       onClick();
-      reacquireSelection();
+      keepSelectionAlive();
     }
     return;
   }
@@ -891,8 +979,24 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+/**
+ * A mouse that has just placed a tile is still resting on it. Until it moves
+ * clear, small movements must not drag the preview back on top of that tile.
+ */
+function stillResting(at: { x: number; y: number } | null): boolean {
+  return (
+    aiming === "suggested" &&
+    pressedAt !== null &&
+    at !== null &&
+    Math.hypot(at.x - pressedAt.x, at.y - pressedAt.y) < ORIENTED_EXTENT / 2
+  );
+}
+
 svg.addEventListener("pointermove", (e) => {
-  cursor = toBoardPoint(e as PointerEvent);
+  const at = toBoardPoint(e);
+  if (stillResting(at)) return;
+  pressedAt = null;
+  cursor = at;
   aiming = "pointer";
   hover = nearestMove();
   renderGhost();
@@ -909,22 +1013,37 @@ svg.addEventListener("pointermove", (e) => {
  * the game being playable by hand and appearing to ignore every tap.
  */
 svg.addEventListener("pointerdown", (e) => {
-  cursor = toBoardPoint(e as PointerEvent);
-  aiming = "pointer";
-  hover = nearestMove();
+  if (e.timeStamp - pressedAtMs < DOUBLE_PRESS_MS) return;
+  const at = toBoardPoint(e);
+  const placed = state.nextTileId;
+
+  // A resting mouse places the suggestion, because that is what is on screen.
+  // A finger has no resting position, so a tap always means where it landed.
+  if (e.pointerType !== "mouse" || !stillResting(at)) {
+    cursor = at;
+    aiming = "pointer";
+    hover = nearestMove();
+  }
   onClick();
+
+  if (state.nextTileId !== placed) {
+    pressedAt = at;
+    pressedAtMs = e.timeStamp;
+  } else renderGhost();
 });
 
 svg.addEventListener("pointerleave", () => {
-  hover = null;
-  cursor = null;
   lastInfoTile = null;
-  renderGhost();
+  pressedAt = null;
+  if (aiming !== "pointer") return;
+  aiming = "suggested";
+  refreshPreview();
 });
 
 // Twelve orientations, and the UI never lets you pick a thirteenth.
 console.assert(HAT_ORIENTATIONS.length === 12, "expected 12 orientations");
 
+initTabs();
 initSandbox();
 
 newGame();
