@@ -48,9 +48,9 @@ IDs are permanent. A dropped requirement is marked withdrawn, never reused.
 | RUL-13 | Settings outside their valid range shall be rejected with a reason. | UN-10 | **Not met** (F-09) |
 | RUL-14 | The engine's default settings shall be the documented defaults. | UN-10, UN-12 | **Not met** (F-10) |
 | RUL-15 | The capture threshold shall be set and shown as a whole number of slots out of 14. | UN-03, UN-10 | Proposed (F-03) |
-| RUL-16 | Neither seat shall win more than 55% of decided games between equal opponents at default settings. | UN-04 | Agreed; currently **not met** (F-01) |
-| RUL-17 | At default settings, at least 90% of games between equal computer opponents, at every level, shall contain a conversion. | UN-04 | Agreed; currently **not met** (F-02) |
-| RUL-21 | The default rules shall include a way to offset the advantage of moving first. It shall be explained to players on screen and work both against a person and against the computer. | UN-04 | Agreed; currently **not met** (F-01). Strategy to be chosen |
+| RUL-16 | Neither seat shall win more than 55% of decided games between equal opponents at default settings. | UN-04 | Agreed; currently **not met**: 63% normal, 74% deep (F-01) |
+| RUL-17 | At default settings, at least 90% of games between equal computer opponents, at every level, shall contain a conversion. | UN-04 | Agreed; met at normal (98%), **not met** at deep (53%) (F-02) |
+| RUL-21 | The default rules shall include a way to offset the advantage of moving first. It shall be explained to players on screen and work both against a person and against the computer. | UN-04 | Need agreed, strategy **proposed**; currently **not met** (F-01) |
 | RUL-18 | Tier 2 legality shall forbid placements that leave a gap no tile can fill. | UN-14 | Planned |
 | RUL-19 | Tier 3 legality shall keep the patch extendable to a true Hat tiling. | UN-14 | Planned |
 | RUL-20 | Completed metatiles and supertiles shall be recognised and scored by order and owner. | UN-14 | Planned |
@@ -97,6 +97,7 @@ IDs are permanent. A dropped requirement is marked withdrawn, never reused.
 | SIM-05 | Results shall export as JSON, one CSV row per game and, on request, one CSV row per move. | UN-10 | Tested |
 | SIM-06 | A batch in the app shall not block the page, and stopping it shall keep the finished games. | UN-10 | Observed |
 | SIM-07 | A report shall say how many distinct games it contains, and shall not print a standard error for repeated ones. | UN-10 | Proposed; currently **not met** (F-02) |
+| SIM-08 | Openings shall be sampled evenly even in small batches, so that a batch's result does not depend on its starting seed beyond ordinary chance. | UN-10 | Proposed; currently **not met** (F-20) |
 
 ## 6. Distribution and quality
 
@@ -133,5 +134,10 @@ Agreed by Seth on 2026-12-28:
    compared in the simulator.
 4. **The game needs a way to even out who goes first** (RUL-21).
 
-Still open: which scoring change, and which first-move strategy. Both wait for
-the simulator results.
+Still open, waiting for Seth's choice: the scoring change and the first-move
+strategy. The recommendation is that a tile converts at 10 of 14 slots, and that
+the second player wins when points and tiles held are both level. See
+`docs/SCORING-OPTIONS.md` in PR 24. It would meet RUL-16 at normal (49% ± 2), and
+its deep result (53% ± 4) is inside the target but not proof of it. It would not
+meet RUL-17 at deep (79%), and nor did any setting tested, down to 8 slots
+(89%). So RUL-17 at deep needs either a further rule change or a lower target.

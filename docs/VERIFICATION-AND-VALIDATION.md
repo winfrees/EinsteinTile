@@ -14,9 +14,9 @@ every test and still be unclear or unfair, so the two are planned separately.
   sandbox panel, the local server and the release scripts have no automated
   tests. Only the controller mapping does.
 - The most important result is about the game, not the code. **The first player
-  wins about 70% of decided games between equal normal opponents, and deep
-  against deep plays one identical game with no conversions.** Many wins come
-  down to who placed one more tile, which matches the playtest complaint.
+  wins about 63% of decided games between equal normal opponents and 74% of deep
+  ones.** In v1.5.1, deep against deep also replays one identical game. Many wins
+  come down to who placed one more tile, which matches the playtest complaint.
 
 ## 2. Verification strategy
 
@@ -56,7 +56,7 @@ Working rules:
 | V-13 Explanations | UI-11, UI-12 | Each kind of ending shows its reason. The outline's legend and slot counts are present | New, browser |
 | V-14 Layout | UI-13…15 | No page scrolling at 1280×800 on any tab during play. Owners are distinguishable in a greyscale screenshot | New, browser |
 | V-15 Responsiveness | AI-06, SIM-06 | No frame gap over 100 ms at radius 4 while deep thinks or a batch runs. Stopping keeps finished games | New, browser |
-| V-16 Simulation | SIM-01…05 | `sim.test.ts` passes. SIM-01 by inspection | Existing |
+| V-16 Simulation | SIM-01…05, SIM-08 | `sim.test.ts` passes. SIM-01 by inspection. New: across 60 consecutive games, the first random draw is spread evenly from any starting seed, and successive draws show no fixed step | Existing, extend |
 | V-17 Local server | DST-02, DST-07 | Only `127.0.0.1` is contacted. A malformed address gets 400 and the next request succeeds. Paths outside the app are refused | New |
 | V-18 Packaging | DST-01, DST-03, DST-04, DST-05 | Four files with the right version. Licence inside each. The Linux build starts and accepts a move. The workflow refuses a used tag | Existing in part |
 | V-19 Process | DST-06, DST-08, QUA-01…03 | Push triggers include the default branch. Documented commands run. No runtime dependencies. Documents reviewed against section 7 | New, inspection |
@@ -100,7 +100,11 @@ With 200 decided games the standard error is about 3.5 points, enough to detect
 a 60:40 imbalance about four times in five. With 20 games it is about 11 points,
 which settles very little.
 
-Check that games are distinct before trusting any standard error.
+Check that games are distinct before trusting any standard error. Until F-20 is
+fixed, also repeat the batch from at least two starting seeds.
+
+The rule Seth chooses must be confirmed on new seeds. The best of many options
+tends to look a little better than it is.
 
 A first-move strategy must pass the seat test at both normal and deep, and must
 not push conversions below their target. If it asks a player to choose, as a
@@ -134,7 +138,7 @@ Every need, the requirements that serve it, and how each side is checked.
 | UN-07 | DST-01…03, DST-07 | V-17, V-18 | E |
 | UN-08 | UI-05, UI-07, UI-08 | V-11 | D |
 | UN-09 | UI-13, UI-14, DST-03 | V-14, V-18 | E |
-| UN-10 | RUL-09, RUL-13…15, AI-04, AI-05, SIM-01…07, QUA-02 | V-04…07, V-09, V-15, V-16, V-19 | F |
+| UN-10 | RUL-09, RUL-13…15, AI-04, AI-05, SIM-01…08, QUA-02 | V-04…07, V-09, V-15, V-16, V-19 | F |
 | UN-11 | GEO-01…05, RUL-03, RUL-12, AI-02, QUA-02 | V-01…03, V-07, V-19 | Verification evidence |
 | UN-12 | RUL-14, DST-05, DST-06, DST-08, QUA-01, QUA-03 | V-06, V-18, V-19 | Release checklist |
 | UN-13 | DST-04 | V-18 | Package inspection |
@@ -150,7 +154,7 @@ document correction noted under F-19, nothing was fixed as part of the review.
 
 | ID | Severity | Finding | Evidence |
 | --- | --- | --- | --- |
-| F-01 | **High** | The first player has a large advantage. | Normal against normal, default settings, 120 games: first seat won 79, second 34, drawn 7. That is 70% of decided games, ± 4 points. |
+| F-01 | **High** | The first player has a large advantage. | Share of decided games: 63% ± 3 at normal (400 games) and 74% ± 5 at deep once F-02 was fixed (100 games). From PR 24. This review first measured 70% ± 4 over 120 normal games; F-20 explains part of the difference. |
 | F-02 | **High** | Deep has no randomness, so deep against deep repeats one game whatever the seed. A batch reports it as many, with a misleading standard error. That game has no conversions at radius 4, and the first player wins it. | Four seeds gave one distinct game at radius 2 and at radius 3. At radius 4, 11 of 11 games ended the same way with no conversions. |
 | F-03 | Medium | The capture share moves in steps of one slot in 14. 0.65 and 0.70 are the same rule, and so are 0.80 and 0.85, so sweeps between them compare noise. | Section 3.3 of the specification, computed from the engine. |
 | F-04 | Medium | After a placement the next player's preview sits on top of the tile just placed. | Browser: grey preview overlapping the new tile. Playtest item P1. |
@@ -169,6 +173,7 @@ document correction noted under F-19, nothing was fixed as part of the review.
 | F-17 | Medium | One malformed address stops the local server. It only listens on the same machine. | `curl http://127.0.0.1:5173/%` ended the process. |
 | F-18 | Low | The README's `npm run dist:linux` does not exist at the repository root. | "Missing script". |
 | F-19 | Low | Documents disagree with the build or each other. See below. | Comparison. |
+| F-20 | Medium | The simulator samples openings unevenly in small batches, so results depend on the starting seed more than the standard error suggests. | 60 games of the same rule gave the first seat 72% from seed 100003 and 49% from seed 1. Found in the PR 24 work. Each game's seed moves the generator's first value by a constant 0.069. |
 
 Details for F-19:
 
@@ -202,7 +207,9 @@ v1.5.1. They change when a fix is merged, not when it is written.
 | F-06, F-07, F-12, F-17 | Fixed in PR 23, not merged | The review's own checks re-run on PR 23: right-click places nothing, *small* gives 114 kites, 6 moves in 4 s after three presses of *New game*, malformed address answered with 400 |
 | F-08, F-09, F-10 | Fixed in PR 23, not merged | New automated tests; all 84 pass |
 | F-11, F-15, F-16, F-18, F-19 | Fixed in PR 23, not merged | Reported by that pull request; not re-run here. The manual's red-outline text is left to the scoring work |
-| F-01, F-02, F-03, F-13 | Open, in the scoring and balance work | — |
+| F-02, F-13 | Fixed in PR 24, not merged | Reported by that pull request: every game in every batch was distinct, and the screen gives the reason for a win. Not re-run here. Deep still falls short of RUL-17 |
+| F-01 | Measured, fix recommended, waiting for Seth's choice | `docs/SCORING-OPTIONS.md` in PR 24 |
+| F-03, F-20 | Open | — |
 
 The browser checks behind V-10 to V-12, V-14 and V-15 were run by script but
 are not in the repository, so those checks remain to be written. The two weak
