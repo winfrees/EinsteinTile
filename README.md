@@ -31,6 +31,10 @@ on.
 | [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) | Rules: turn structure, legality tiers, the two win conditions, the handedness economy, variants. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phased implementation plan, architecture, deliverables, risks. |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | The path from software to physical interactive tiles. |
+| [docs/USER-NEEDS.md](docs/USER-NEEDS.md) | Who the game is for and what they need from it. |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Testable requirements, each traced to a need, with current status. |
+| [docs/SPECIFICATION.md](docs/SPECIFICATION.md) | How the software meets the requirements, and the changes still needed. |
+| [docs/VERIFICATION-AND-VALIDATION.md](docs/VERIFICATION-AND-VALIDATION.md) | Test and playtest strategy, traceability, and known findings. |
 
 ## Running it
 
