@@ -36,7 +36,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 53 tests, including a full re-derivation of the Hat
+npm test             # the full suite, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 

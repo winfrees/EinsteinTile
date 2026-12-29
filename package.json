@@ -14,6 +14,7 @@
     "manual": "npm run build && node tools/build-manual.js",
     "stage:desktop": "npm run build && node tools/stage-desktop.js",
     "dist:win": "npm run icon && node tools/stage-desktop.js && npm --prefix apps/desktop install --no-audit --no-fund && npm --prefix apps/desktop run dist:win",
+    "dist:linux": "npm run icon && node tools/stage-desktop.js && npm --prefix apps/desktop install --no-audit --no-fund && npm --prefix apps/desktop run dist:linux",
     "simulate": "npm run build && node build/tools/simulate.js",
     "arena": "npm run build && node build/tools/ai-arena.js"
   },

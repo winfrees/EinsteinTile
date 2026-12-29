@@ -8,6 +8,7 @@
   --p0-soft: #f2cd8e;
   --p1: #3f9bd4;
   --p1-soft: #93c9e8;
+  --p1-stripe: #1f6c9c;
   --warn: #e2603f;
 }
 
@@ -75,11 +76,16 @@ main {
   stroke-linejoin: round;
 }
 .tile.p0 { fill: var(--p0); }
-.tile.p1 { fill: var(--p1); }
+.tile.p1 { fill: url(#teal-stripes); }
+
+.stripes rect { fill: var(--p1); }
+.stripes path { stroke: var(--p1-stripe); stroke-width: 3; }
+.stripes.left rect { fill: var(--p1-soft); }
+.stripes.left path { stroke: var(--p1); }
 
 /* Reflected tiles read as a different material — they are the scarce resource. */
 .tile.reflected.p0 { fill: var(--p0-soft); stroke: var(--p0); stroke-width: 2.4; }
-.tile.reflected.p1 { fill: var(--p1-soft); stroke: var(--p1); stroke-width: 2.4; }
+.tile.reflected.p1 { fill: url(#teal-stripes-left); stroke: var(--p1); stroke-width: 2.4; }
 
 /* Tile numbers: legible on both fills without stealing attention, and never
    intercepting the pointer — the cursor tile has to stay reachable. */
@@ -145,9 +151,9 @@ main {
   stroke-linejoin: round;
 }
 .hud-tile-shape.p0 { fill: var(--p0); }
-.hud-tile-shape.p1 { fill: var(--p1); }
+.hud-tile-shape.p1 { fill: url(#teal-stripes); }
 .hud-tile-shape.reflected.p0 { fill: var(--p0-soft); stroke: var(--p0); stroke-width: 2.4; }
-.hud-tile-shape.reflected.p1 { fill: var(--p1-soft); stroke: var(--p1); stroke-width: 2.4; }
+.hud-tile-shape.reflected.p1 { fill: url(#teal-stripes-left); stroke: var(--p1); stroke-width: 2.4; }
 
 .hud-meta { font-size: 12px; line-height: 1.35; }
 .hud-hand { font-weight: 600; color: var(--ink); }
@@ -272,7 +278,7 @@ kbd {
 .threats li.muted { color: var(--muted); border: 0; }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
 .swatch.p0 { background: var(--p0); }
-.swatch.p1 { background: var(--p1); }
+.swatch.p1 { background: repeating-linear-gradient(135deg, var(--p1) 0 2px, var(--p1-stripe) 2px 4px); }
 
 .tab-panel .legal { font-size: 12px; margin-top: 14px; }
 

@@ -31,8 +31,14 @@ export function startServer(root, port = 0, host = "127.0.0.1") {
   const base = resolve(root);
 
   const server = createServer(async (req, res) => {
-    const url = new URL(req.url ?? "/", "http://localhost");
-    let path = decodeURIComponent(url.pathname);
+    let path;
+    try {
+      path = decodeURIComponent(new URL(req.url ?? "/", "http://localhost").pathname);
+    } catch {
+      // Not a readable address, such as "/%". Unhandled, it ends the process.
+      res.writeHead(400).end("bad request");
+      return;
+    }
     if (path === "/") path = "/apps/web/index.html";
 
     const full = join(base, normalize(path).replace(/^(\.\.[/\\])+/, ""));

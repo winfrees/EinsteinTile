@@ -63,9 +63,10 @@ export interface GameConfig {
    * Under soft rules, the share of a tile's perimeter an opponent must hold to
    * take it.
    *
-   * Swept over AI self-play at radius 4 (captures per game, share of placed
-   * tiles taken): 0.55 -> 30.8 (58%), 0.67 -> 24.0 (49%), 0.80 -> 13.8 (32%),
-   * 0.90 -> 0.4 (1%). Below about 0.7 the board churns, tiles taken as fast as
+   * Swept over AI self-play at radius 4 with captureMode "remove" (captures per
+   * game, share of placed tiles taken): 0.55 -> 30.8 (58%), 0.67 -> 24.0 (49%),
+   * 0.80 -> 13.8 (32%), 0.90 -> 0.4 (1%). Converting gives far fewer; see
+   * docs/MANUAL.md section 4. Below about 0.7 the board churns, tiles taken as fast as
    * they are placed; at 0.9 capture stops happening and games fall back to the
    * tile-count tiebreak. Three quarters sits in the middle.
    */
@@ -119,12 +120,34 @@ export const DEFAULT_CONFIG: GameConfig = {
   captureValue: 10,
   captureMode: "convert",
   conversionBonus: 0.05,
-  captureRule: "strict",
+  captureRule: "soft",
   captureShare: 0.75,
 };
 
+/** Throws if a setting could not give a playable game, naming the setting. */
+function checkConfig(cfg: GameConfig): void {
+  const need = (ok: boolean, name: string, rule: string, got: unknown): void => {
+    if (!ok) throw new RangeError(`${name} must be ${rule}, not ${String(got)}`);
+  };
+  const count = (n: number): boolean => Number.isInteger(n) && n >= 0;
+  const amount = (n: number): boolean => Number.isFinite(n) && n >= 0;
+  const { right, left } = cfg.inventory;
+
+  need(count(cfg.boardRadius) && cfg.boardRadius > 0, "board radius", "a whole number from 1", cfg.boardRadius);
+  need(count(right), "right-handed tiles", "a whole number from 0", right);
+  need(count(left), "left-handed tiles", "a whole number from 0", left);
+  need(right + left > 0, "tiles per player", "at least 1", right + left);
+  need(cfg.captureShare > 0 && cfg.captureShare <= 1, "capture share", "above 0 and at most 1", cfg.captureShare);
+  need(amount(cfg.captureValue), "capture value", "0 or more", cfg.captureValue);
+  need(amount(cfg.conversionBonus), "conversion bonus", "0 or more", cfg.conversionBonus);
+  need(["soft", "strict"].includes(cfg.captureRule), "capture rule", "soft or strict", cfg.captureRule);
+  need(["convert", "remove"].includes(cfg.captureMode), "capture mode", "convert or remove", cfg.captureMode);
+}
+
+/** Start a game. Throws a RangeError if a setting is out of range. */
 export function createGame(config: Partial<GameConfig> = {}): GameState {
   const cfg: GameConfig = { ...DEFAULT_CONFIG, ...config };
+  checkConfig(cfg);
   return {
     config: cfg,
     board: new Map(),
@@ -265,8 +288,9 @@ export function applyMove(
   return state;
 }
 
-/** Pass. Two consecutive passes end the game. */
+/** Pass. Two consecutive passes end the game. Throws once it is over. */
 export function pass(state: GameState): GameState {
+  if (state.finished) throw new Error("the game is over");
   state.history.push({ player: state.current, move: null, captured: [] });
   state.passes += 1;
   if (state.passes >= 2) state.finished = true;
@@ -285,13 +309,13 @@ function advance(state: GameState, detectStalemate = true): void {
 }
 
 /**
- * Objective 1. A tile is captured when every cell adjacent to it is on the
- * board and occupied, and every neighbouring tile belongs to one player other
- * than its owner.
+ * Objective 1. Takes every opposing tile the capturer now surrounds, and
+ * returns their ids.
  *
- * A captured tile is removed, leaving a Hat-shaped hole of known handedness
- * and orientation — always refillable, by either player. Capture is therefore a
- * tempo decision, not a pure gain.
+ * What counts as surrounded is `captureRule`: under soft, holding at least
+ * `captureShare` of the tile's perimeter; under strict, holding all of it. What
+ * happens then is `captureMode`: the tile changes colour, or it is removed and
+ * leaves a hole either player may refill.
  */
 export function resolveCaptures(state: GameState, capturer: PlayerId): number[] {
   const board = boardCells(state.config.boardRadius);

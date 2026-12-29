@@ -14,6 +14,18 @@
       <section class="board-pane">
         <div class="board-wrap">
           <svg id="board" xmlns="http://www.w3.org/2000/svg">
+            <!-- Teal is striped and Amber plain, so who owns a tile never
+                 depends on telling two colours apart. -->
+            <defs>
+              <pattern id="teal-stripes" class="stripes" width="6" height="6"
+                       patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="6" height="6"></rect><path d="M0 0V6"></path>
+              </pattern>
+              <pattern id="teal-stripes-left" class="stripes left" width="6" height="6"
+                       patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="6" height="6"></rect><path d="M0 0V6"></path>
+              </pattern>
+            </defs>
             <g id="grid"></g>
             <g id="tiles"></g>
             <g id="ghost"></g>
@@ -182,10 +194,10 @@
               <option value="greedy" selected>normal</option>
               <option value="search">deep</option>
             </select></label>
-            <label>Games<input id="sim-games" type="number" min="1" max="500" value="20" /></label>
-            <label>Seed<input id="sim-seed" type="number" value="1" /></label>
-            <label>Radius<input id="sim-radius" type="number" min="1" max="6" value="4" /></label>
-            <label>Share<input id="sim-share" type="number" step="0.05" min="0.1" max="1" value="0.75" /></label>
+            <label>Games<input id="sim-games" type="number" required min="1" max="500" value="20" /></label>
+            <label>Seed<input id="sim-seed" type="number" required value="1" /></label>
+            <label>Radius<input id="sim-radius" type="number" required min="1" max="6" value="4" /></label>
+            <label>Share<input id="sim-share" type="number" required step="0.05" min="0.1" max="1" value="0.75" /></label>
             <label>Rule<select id="sim-rule">
               <option value="soft" selected>soft</option>
               <option value="strict">strict</option>
@@ -194,9 +206,9 @@
               <option value="convert" selected>convert</option>
               <option value="remove">remove</option>
             </select></label>
-            <label>Bonus<input id="sim-bonus" type="number" step="0.01" min="0" max="1" value="0.05" /></label>
-            <label>Right<input id="sim-right" type="number" min="0" value="27" /></label>
-            <label>Left<input id="sim-left" type="number" min="0" value="4" /></label>
+            <label>Bonus<input id="sim-bonus" type="number" required step="0.01" min="0" max="1" value="0.05" /></label>
+            <label>Right<input id="sim-right" type="number" required min="0" value="27" /></label>
+            <label>Left<input id="sim-left" type="number" required min="0" value="4" /></label>
             <label class="check"><input id="sim-moves" type="checkbox" /> per-move data</label>
           </div>
 

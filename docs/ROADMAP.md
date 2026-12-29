@@ -117,15 +117,16 @@ console errors.
 
     npm install && npm run serve   # http://localhost:5173/apps/web/index.html
 
-## Distribution — Windows executable — **done**
+## Distribution — Windows and Linux builds — **done**
 
-`.github/workflows/windows-build.yml` runs on `windows-latest`: install, run the
-test suite, stamp the version, generate the icon, stage the payload, then
-`electron-builder` for an NSIS installer and a portable `.exe`.
+`.github/workflows/desktop-build.yml` runs on `windows-latest` and
+`ubuntu-latest`: install, run the test suite, stamp the version, generate the
+icon, stage the payload, then `electron-builder` for an NSIS installer and a
+portable `.exe` on Windows, and an AppImage and a `.tar.gz` on Linux.
 
 Releases are **version-driven**. Dispatch the workflow with a version such as
 `1.2.0` and it stamps the manifests, builds, creates tag `v1.2.0` at that
-commit, and publishes a release with both executables attached. Blank version
+commit, and publishes a release with all four files attached. Blank version
 means build only. Pushing a `v*` tag releases that tag instead.
 
 Six decisions worth recording:

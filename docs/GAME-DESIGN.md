@@ -58,7 +58,7 @@ objective becomes the natural line of play.
 A tile is **captured** when an opponent holds enough of its perimeter. Perimeter
 is counted in *slots* — one per adjacency between a cell of the tile and a cell
 outside it — so a tile pressing along a long shared border counts for more than
-one merely touching at a corner.
+one sharing a short one. Touching only at a corner counts for nothing.
 
 Two rules, selectable:
 
@@ -109,8 +109,8 @@ own tile always helps and can never hand it over.** Verified in
 `packages/rules/test/capture.test.ts` over thousands of positions: a player's own
 placement never raises the threat on their own tiles, and never captures them.
 
-**Threshold.** Swept over AI self-play at radius 4 — captures per game, and the
-share of placed tiles taken:
+**Threshold under removal.** Swept over AI self-play at radius 4 with
+`captureMode: "remove"` — captures per game, and the share of placed tiles taken:
 
 | `captureShare` | captures/game | tiles taken |
 | --- | --- | --- |

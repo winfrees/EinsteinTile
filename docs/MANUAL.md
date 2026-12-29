@@ -36,7 +36,7 @@ Counting rotations and reflections there are **12 orientations**: rotations
 
 ```sh
 npm install
-npm test          # 53 tests, including a full re-derivation of the Hat
+npm test          # the full suite, including a full re-derivation of the Hat
 npm run serve     # http://localhost:5173/apps/web/index.html
 ```
 
@@ -207,16 +207,16 @@ play.
 
 ### The threshold
 
-The 75% share was chosen by sweeping it in the simulator:
+Captures per game as the share changes, normal against normal on the large
+board, 100 games each:
 
 | `captureShare` | captures per game |
 | --- | --- |
-| 0.55 | 30.8 |
-| 0.75 | 2.6 |
-| 0.90 | 0.4 |
+| 0.55 | 7.0 |
+| 0.75 | 2.2 |
+| 0.90 | 0.5 |
 
-Below about 0.65 the board churns and position stops mattering; above 0.85
-captures stop happening. You can move it yourself with `?share=0.7` in the URL
+Captures get rarer as the share rises, and at 0.90 most games have none. You can move it yourself with `?share=0.7` in the URL
 or the Sandbox's *Share* field.
 
 ---

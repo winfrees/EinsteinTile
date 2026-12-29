@@ -11,7 +11,8 @@ import { HAT_ORIENTATIONS } from "../../../packages/geometry/src/hat.js";
 import { type Cell, cellVertices } from "../../../packages/geometry/src/kite.js";
 import { type Pt, toCartesian } from "../../../packages/geometry/src/point.js";
 import { outline } from "../../../packages/geometry/src/polykite.js";
-import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
+import type { Level } from "../../../packages/ai/src/player.js";
+import { AiTurn, type AiWorker } from "./ai-turn.js";
 import { initSandbox } from "./sandbox.js";
 import { startPlacement } from "./start.js";
 import { initTabs } from "./tabs.js";
@@ -58,12 +59,18 @@ let boardRadius = 4;
 
 /** Level playing each seat; null means a human holds it. */
 const aiLevels: [Level | null, Level | null] = [null, "search"];
-let aiThinking = false;
+const aiTurn = new AiTurn(
+  () =>
+    new Worker(new URL("./ai-worker.js", import.meta.url), {
+      type: "module",
+    }) as unknown as AiWorker,
+);
 /** Pause between computer moves, so a machine-versus-machine game is watchable. */
 let aiDelayMs = 280;
 let captureRule: "strict" | "soft" = "soft";
 /** Overridable from the query string; see configFromUrl. */
 let captureShare = DEFAULT_CONFIG.captureShare;
+let inventory = DEFAULT_INVENTORY;
 
 const svg = document.getElementById("board") as unknown as SVGSVGElement;
 const gridLayer = document.getElementById("grid") as unknown as SVGGElement;
@@ -131,32 +138,41 @@ function toBoardPoint(e: PointerEvent): { x: number; y: number } | null {
  * `?right=27&left=4&radius=3`. The balance of n to k is the central open
  * question in the design — see docs/GAME-DESIGN.md — so being able to try a
  * ratio without editing code is worth the handful of lines.
+ *
+ * Read once, at startup. The address sets where the menus start, and the menus
+ * are in charge from then on.
  */
-function configFromUrl(): { right: number; left: number } | null {
+function configFromUrl(): void {
   const params = new URLSearchParams(location.search);
   const radius = Number(params.get("radius"));
   if (Number.isInteger(radius) && radius >= 1 && radius <= 6) boardRadius = radius;
+  showRadius();
 
   const share = Number(params.get("share"));
   if (share > 0 && share <= 1) captureShare = share;
 
-  const right = Number(params.get("right"));
-  const left = Number(params.get("left"));
-  if (!params.has("right") && !params.has("left")) return null;
-  return {
-    right: Number.isInteger(right) && right >= 0 ? right : DEFAULT_INVENTORY.right,
-    left: Number.isInteger(left) && left >= 0 ? left : DEFAULT_INVENTORY.left,
+  const count = (key: "right" | "left"): number => {
+    const n = Number(params.get(key));
+    return params.has(key) && Number.isInteger(n) && n >= 0 ? n : DEFAULT_INVENTORY[key];
   };
+  const asked = { right: count("right"), left: count("left") };
+  if (asked.right + asked.left > 0) inventory = asked;
+}
+
+/** Show the board size in its menu, which lists only the usual three. */
+function showRadius(): void {
+  const menu = document.getElementById("radius") as HTMLSelectElement | null;
+  if (!menu) return;
+  const value = String(boardRadius);
+  if (!Array.from(menu.options).some((o) => o.value === value)) {
+    menu.add(new Option(`radius ${value}`, value));
+  }
+  menu.value = value;
 }
 
 function newGame(): void {
-  const inventory = configFromUrl();
-  state = createGame(
-    inventory
-      ? { boardRadius, inventory, captureRule, captureShare }
-      : { boardRadius, captureRule, captureShare },
-  );
-  aiThinking = false;
+  aiTurn.cancel();
+  state = createGame({ boardRadius, inventory, captureRule, captureShare });
   history = [];
   orientation = 0;
   hover = null;
@@ -168,33 +184,23 @@ function newGame(): void {
 }
 
 /**
- * The computer takes its turn on a timer rather than inline, so the player sees
- * their own move land before the reply arrives.
+ * The computer takes its turn after a pause rather than at once, so the player
+ * sees their own move land before the reply arrives.
  */
 function scheduleAi(): void {
-  if (aiThinking || state.finished) return;
+  if (aiTurn.busy || state.finished) return;
   const level = aiLevels[state.current];
   if (level === null) return;
 
-  aiThinking = true;
-  renderStatus();
-
-  window.setTimeout(() => {
-    // The seat may have been handed back to a human while we waited.
-    if (aiLevels[state.current] === null || state.finished) {
-      aiThinking = false;
-      render();
-      return;
-    }
-    const move = chooseMove(state, { level });
+  aiTurn.start(state, level, aiDelayMs, (move) => {
     if (move) applyMove(state, move);
     else pass(state);
-    aiThinking = false;
     render();
-  }, aiDelayMs);
+  });
+  renderStatus();
 }
 
-const humanToMove = (): boolean => !aiThinking && aiLevels[state.current] === null;
+const humanToMove = (): boolean => !aiTurn.busy && aiLevels[state.current] === null;
 
 function drawGrid(): void {
   const cells = [...boardCells(boardRadius)];
@@ -389,14 +395,13 @@ function refreshPreview(): void {
 }
 
 function undo(): void {
-  if (aiThinking) return;
+  if (aiTurn.busy) return;
   // Stored positions are ones a human was to move in, so a single pop already
   // steps back over the computer's reply.
   const prev = history.pop();
   if (!prev) return;
   state = prev;
   aiming = "suggested";
-  aiThinking = false;
   render();
 }
 
@@ -775,7 +780,7 @@ function renderStatus(): void {
     "turn",
     state.finished
       ? "Game over"
-      : aiThinking
+      : aiTurn.busy
         ? `${PLAYER_NAMES[state.current]} is thinking…`
         : `${PLAYER_NAMES[state.current]} to place`,
   );
@@ -874,6 +879,8 @@ for (const seat of [0, 1] as PlayerId[]) {
   document.getElementById(`player-${seat}`)?.addEventListener("change", (e) => {
     const value = (e.target as HTMLSelectElement).value;
     aiLevels[seat] = value === "human" ? null : (value as Level);
+    // Whoever holds the seat now takes this turn, not whoever held it before.
+    if (state.current === seat) aiTurn.cancel();
     render();
   });
 }
@@ -1013,6 +1020,8 @@ svg.addEventListener("pointermove", (e) => {
  * the game being playable by hand and appearing to ignore every tap.
  */
 svg.addEventListener("pointerdown", (e) => {
+  // Only the main button places. Control-click is a Mac's right-click.
+  if (e.button !== 0 || (e.ctrlKey && e.pointerType === "mouse")) return;
   if (e.timeStamp - pressedAtMs < DOUBLE_PRESS_MS) return;
   const at = toBoardPoint(e);
   const placed = state.nextTileId;
@@ -1043,6 +1052,7 @@ svg.addEventListener("pointerleave", () => {
 // Twelve orientations, and the UI never lets you pick a thirteenth.
 console.assert(HAT_ORIENTATIONS.length === 12, "expected 12 orientations");
 
+configFromUrl();
 initTabs();
 initSandbox();
 
