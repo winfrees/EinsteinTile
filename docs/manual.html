@@ -828,8 +828,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
         handed no controller at all.
       </p>
       <p>
-        To tell which is happening, look at the hint line in the corner
-        readout. If it shows button names, the game has a controller. If it
+        To tell which is happening, look at the hint line in the
+        readout beside the board. If it shows button names, the game has a controller. If it
         still shows <kbd>↑↓←→</kbd> and <kbd>R</kbd>, none is reaching it,
         whatever the pad is doing.
       </p>
@@ -1188,9 +1188,38 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
     <section id="screen">
       <div class="sec-head"><span class="sec-num">06</span><h2 class="sec-title">Reading the screen</h2></div>
 
+      <p>
+        Everything is on one screen, which never scrolls. The board is on the
+        left, with a line under it for hints and messages. On the right, the
+        turn, the tile you are holding, both scores and the tiles each side
+        holds are always visible. Below them are five tabs:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tab</th><th>What is in it</th></tr></thead>
+          <tbody>
+            <tr><th>Play</th><td>rotate, flip, undo, pass and new game; tiles left; tiles close to converting</td></tr>
+            <tr><th>Setup</th><td>board size, who plays each seat, computer speed, capture rule</td></tr>
+            <tr><th>Scoring</th><td>the full score breakdown and how conversion works</td></tr>
+            <tr><th>Sandbox</th><td>computer-against-computer batches</td></tr>
+            <tr><th>Help</th><td>a short version of the rules, and the licence</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The board stays in view whichever tab is open. In a small window a long
+        tab scrolls inside itself.
+      </p>
+
       <h3>The board</h3>
       <p>
-        Your tile follows the cursor at all times. It snaps to the nearest legal
+        Each turn opens with your tile outlined on a legal spot beside the last
+        tile placed, turned if necessary so that it fits there. It never
+        switches hand to do so. If nothing in that hand fits beside the last
+        tile, the outline appears at the nearest spot that does fit.
+      </p>
+      <p>
+        Move the mouse and the tile follows it, snapping to the nearest legal
         position in your colour; when no legal position is within reach it
         floats free in grey. What you see is what gets placed — clicking places
         the previewed tile, so preview and result never disagree.
@@ -1211,7 +1240,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
       <h3>The orientation readout</h3>
       <p>
-        In the top corner of the board. It draws the tile you are holding at its
+        Under the turn, beside the board. It draws the tile you are holding at its
         true orientation and states:
       </p>
       <ul class="plain">
@@ -1248,7 +1277,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           <thead><tr><th>Control</th><th>Effect</th></tr></thead>
           <tbody>
             <tr><th>move the mouse</th><td>the held tile follows and snaps to the nearest legal spot</td></tr>
-            <tr><th>click</th><td>place the previewed tile</td></tr>
+            <tr><th>click</th><td>place the previewed tile; the second click of a double-click is ignored</td></tr>
             <tr><th>tap</th><td>on a touchscreen, aims at the tap and places there — no hover needed first</td></tr>
             <tr><th><kbd>↑</kbd>&nbsp;<kbd>↓</kbd>&nbsp;<kbd>←</kbd>&nbsp;<kbd>→</kbd></th><td>step the selection to the next legal placement that way</td></tr>
             <tr><th><kbd>Enter</kbd> / <kbd>Space</kbd></th><td>place the selected tile</td></tr>
@@ -1264,6 +1293,14 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       </div>
 
       <p>
+        While a button, menu or number field has focus, the keys work that
+        control and not the board. Using a control with the mouse hands the
+        keyboard straight back to the board; from the keyboard, press
+        <kbd>Esc</kbd>. <kbd>←</kbd> and <kbd>→</kbd> move between tabs when a
+        tab has focus.
+      </p>
+
+      <p>
         The arrows and <kbd>Enter</kbd> mean the game is playable with no
         pointer at all. That matters beyond accessibility: a controller is not
         always delivered to a game <em>as</em> a controller — on a Linux desktop
@@ -1277,7 +1314,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
       <p>
         Plug in a controller, or play on a Steam Deck, and these are live
-        immediately — there is nothing to configure. The corner readout swaps
+        immediately — there is nothing to configure. The readout swaps
         its keyboard hints for button names as soon as a controller is seen.
       </p>
 
@@ -1371,7 +1408,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
       <p>
         Set both seats to an AI to watch a single game play itself. To gather
-        data instead, open <strong>Sandbox</strong> in the sidebar.
+        data instead, open the <strong>Sandbox</strong> tab.
       </p>
 
       <p>
@@ -1547,7 +1584,7 @@ npm run simulate -- --games 20 --moves --out runs/</code></pre>
           PolyForm makes passing the terms along a condition of the licence to
           distribute at all — not a courtesy. So <code>LICENSE.md</code> is
           staged inside the packaged builds, the Windows installer shows it on
-          its licence page, and the app states it in its own sidebar. Someone
+          its licence page, and the app states it in its <em>Help</em> tab. Someone
           who only ever has the executable still has the terms.
         </p>
       </div>

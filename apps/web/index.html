@@ -18,9 +18,19 @@
             <g id="tiles"></g>
             <g id="ghost"></g>
           </svg>
+        </div>
+        <p id="message" class="message" role="status"></p>
+      </section>
 
-          <!-- Orientation readout: the tile drawn at its true orientation, so
-               handedness and rotation are readable without moving the mouse. -->
+      <aside class="panel">
+        <!-- Always visible, whichever tab is open. -->
+        <div class="strip">
+          <h1>EinsteinTile</h1>
+          <div id="turn" class="turn">—</div>
+          <div id="result" class="result"></div>
+
+          <!-- The tile in hand at its true orientation. It sits here rather
+               than over the board so that it can never cover a placement. -->
           <div id="hud" class="hud" data-hand="right">
             <svg id="hud-tile" class="hud-tile" xmlns="http://www.w3.org/2000/svg">
               <path id="hud-path"></path>
@@ -31,26 +41,50 @@
               <div class="hud-keys"><span class="bind"><kbd>↑↓←→</kbd> aim</span> · <span class="bind"><kbd>⏎</kbd> place</span> · <span class="bind"><kbd>R</kbd> rotate</span> · <span class="bind"><kbd>F</kbd> flip</span></div>
             </div>
           </div>
-        </div>
-        <p id="message" class="message"></p>
-      </section>
 
-      <aside class="panel">
-        <h1>EinsteinTile</h1>
-        <p class="sub">Hot-seat, on the Hat aperiodic monotile.</p>
-
-        <div class="turn-box">
-          <div id="turn" class="turn">—</div>
-          <div id="result" class="result"></div>
-          <div id="orientation" class="orientation">—</div>
+          <div class="strip-scores">
+            <div class="p0">Amber <b id="strip-score-0">0</b> <span id="strip-tiles-0">0 tiles</span></div>
+            <div class="p1">Teal <b id="strip-score-1">0</b> <span id="strip-tiles-1">0 tiles</span></div>
+          </div>
         </div>
 
-        <div class="controls">
-          <button id="rotate" type="button">Rotate <kbd>R</kbd></button>
-          <button id="flip" type="button">Flip hand <kbd>F</kbd></button>
-          <button id="undo" type="button">Undo <kbd>U</kbd></button>
-          <button id="pass" type="button">Pass <kbd>P</kbd></button>
-          <button id="new" type="button">New game</button>
+        <div class="tabs" role="tablist" aria-label="Game panels">
+          <button id="tab-play" type="button" role="tab" aria-controls="panel-play" aria-selected="true">Play</button>
+          <button id="tab-setup" type="button" role="tab" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
+          <button id="tab-scoring" type="button" role="tab" aria-controls="panel-scoring" aria-selected="false" tabindex="-1">Scoring</button>
+          <button id="tab-sandbox" type="button" role="tab" aria-controls="panel-sandbox" aria-selected="false" tabindex="-1">Sandbox</button>
+          <button id="tab-help" type="button" role="tab" aria-controls="panel-help" aria-selected="false" tabindex="-1">Help</button>
+        </div>
+
+        <div id="panel-play" class="tab-panel" role="tabpanel" aria-labelledby="tab-play" tabindex="0">
+          <div class="controls">
+            <button id="rotate" type="button">Rotate <kbd>R</kbd></button>
+            <button id="flip" type="button">Flip hand <kbd>F</kbd></button>
+            <button id="undo" type="button">Undo <kbd>U</kbd></button>
+            <button id="pass" type="button">Pass <kbd>P</kbd></button>
+            <button id="new" type="button">New game</button>
+          </div>
+
+          <table class="scores">
+            <thead>
+              <tr><th>Tiles left</th><th>Amber</th><th>Teal</th></tr>
+            </thead>
+            <tbody>
+              <tr><th>Right-handed</th><td id="right-0">—</td><td id="right-1">—</td></tr>
+              <tr class="scarce">
+                <th>Left-handed</th><td id="left-0">—</td><td id="left-1">—</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h2>Close to converting</h2>
+          <ul id="threats" class="threats"></ul>
+
+          <p class="legal">Legal placements available: <span id="legal">—</span></p>
+        </div>
+
+        <div id="panel-setup" class="tab-panel" role="tabpanel" aria-labelledby="tab-setup" tabindex="0" hidden>
+          <div class="setup-grid">
           <label class="radius">
             Board
             <select id="radius">
@@ -93,39 +127,46 @@
               <option value="strict">strict</option>
             </select>
           </label>
+          </div>
+          <p class="note">Changing the board or the capture rule starts a new game.</p>
         </div>
 
-        <table class="scores">
-          <thead>
-            <tr><th></th><th>Amber</th><th>Teal</th></tr>
-          </thead>
-          <tbody>
-            <tr><th>Score</th><td id="score-0">0</td><td id="score-1">0</td></tr>
-            <tr><th>Conversion bonus</th><td id="bonus-0">—</td><td id="bonus-1">—</td></tr>
-            <tr><th>Converted</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
-            <tr><th>Tiles held</th><td id="tiles-0">0</td><td id="tiles-1">0</td></tr>
-            <tr><th>Right-handed</th><td id="right-0">—</td><td id="right-1">—</td></tr>
-            <tr class="scarce">
-              <th>Left-handed</th><td id="left-0">—</td><td id="left-1">—</td>
-            </tr>
-          </tbody>
-        </table>
+        <div id="panel-scoring" class="tab-panel" role="tabpanel" aria-labelledby="tab-scoring" tabindex="0" hidden>
+          <table class="scores">
+            <thead>
+              <tr><th></th><th>Amber</th><th>Teal</th></tr>
+            </thead>
+            <tbody>
+              <tr><th>Score</th><td id="score-0">0</td><td id="score-1">0</td></tr>
+              <tr><th>Conversion bonus</th><td id="bonus-0">—</td><td id="bonus-1">—</td></tr>
+              <tr><th>Converted</th><td id="captures-0">0</td><td id="captures-1">0</td></tr>
+              <tr><th>Tiles held</th><td id="tiles-0">0</td><td id="tiles-1">0</td></tr>
+            </tbody>
+          </table>
 
-        <p class="note">
-          Left-handed tiles are scarce by theorem: every Hat tiling needs
-          reflected tiles at a density of 1 in φ⁴ ≈ 6.85, and they are the only
-          way into the H metatile. Spend them carefully.
-        </p>
+          <p>
+            <strong>Objective:</strong> take enough of an opponent tile's
+            perimeter and it <em>converts</em> — it changes to your colour and
+            stays on the board, so every capture is a two-tile swing. Converting
+            can cascade: a turned tile counts towards its neighbours.
+            Each conversion also lifts your final total by a percentage, so
+            turning tiles compounds.
+          </p>
+          <p>
+            Under <em>soft</em> capture you need three quarters of a tile's
+            perimeter. Only your edges count towards it — the defender's own
+            tiles, empty space and the board wall all count against you, so
+            reinforcing your own threatened tile always helps and can never
+            hand it over. Under <em>strict</em> every neighbour must be yours,
+            which measured self-play shows almost never happens: 91% of tiles
+            end up touching a friendly tile, and that alone makes them
+            permanently safe.
+          </p>
+        </div>
 
-        <h2>Close to converting</h2>
-        <ul id="threats" class="threats"></ul>
-
-        <p class="legal">Legal placements available: <span id="legal">—</span></p>
-
-        <details class="sandbox">
-          <summary>Sandbox — run AI vs AI batches</summary>
+        <div id="panel-sandbox" class="tab-panel" role="tabpanel" aria-labelledby="tab-sandbox" tabindex="0" hidden>
           <p class="note">
-            Set both seats to an AI above to watch a game play itself. To gather
+            Set both seats to an AI in Setup to watch a game play itself. To gather
             data instead, run a batch here: games are simulated headlessly and
             the results can be exported.
           </p>
@@ -186,54 +227,40 @@
             <button id="sim-csv" type="button" disabled>Download CSV</button>
             <button id="sim-moves-csv" type="button" disabled>Per-move CSV</button>
           </div>
-        </details>
+        </div>
 
-        <details>
-          <summary>How to play</summary>
+        <div id="panel-help" class="tab-panel" role="tabpanel" aria-labelledby="tab-help" tabindex="0" hidden>
           <p>
             Place a tile each turn. It must sit on free kites and, after the
             opening move, share an edge with the existing patch.
           </p>
           <p>
-            <strong>Objective:</strong> take enough of an opponent tile's
-            perimeter and it <em>converts</em> — it changes to your colour and
-            stays on the board, so every capture is a two-tile swing. Converting
-            can cascade: a turned tile counts towards its neighbours.
-            Each conversion also lifts your final total by a percentage, so
-            turning tiles compounds.
+            Each turn opens with your tile outlined beside the last one placed.
+            Move the mouse and it follows, snapping to the nearest legal spot in
+            your colour and floating free in grey when none is in range.
+            <kbd>R</kbd> rotates, skipping orientations that fit nowhere, and
+            <kbd>F</kbd> switches handedness.
           </p>
           <p>
-            Under <em>soft</em> capture you need three quarters of a tile's
-            perimeter. Only your edges count towards it — the defender's own
-            tiles, empty space and the board wall all count against you, so
-            reinforcing your own threatened tile always helps and can never
-            hand it over. Under <em>strict</em> every neighbour must be yours,
-            which measured self-play shows almost never happens: 91% of tiles
-            end up touching a friendly tile, and that alone makes them
-            permanently safe.
+            The small tile beside the turn is the one you are holding, at its
+            true orientation, with the number of places it fits.
           </p>
-          <p>
-            Your tile follows the cursor at all times, snapping to the nearest
-            legal spot in your colour and floating free in grey when none is in
-            range. <kbd>R</kbd> rotates — skipping orientations that fit
-            nowhere — and <kbd>F</kbd> switches handedness.
+          <p class="note">
+            Left-handed tiles are scarce by theorem: every Hat tiling needs
+            reflected tiles at a density of 1 in φ⁴ ≈ 6.85, and they are the only
+            way into the H metatile. Spend them carefully.
           </p>
-          <p>
-            The readout in the top corner of the board shows the same tile at
-            its true orientation, so you can read handedness and rotation
-            without moving the mouse.
-          </p>
-        </details>
 
-        <!-- The packaged builds travel further than the repository does, so
-             the terms are stated where someone who only has the binary will
-             still see them. -->
-        <p class="licence">
-          Free for noncommercial use under the
-          <a href="https://polyformproject.org/licenses/noncommercial/1.0.0"
-             target="_blank" rel="noreferrer">PolyForm Noncommercial 1.0.0</a>
-          licence. Commercial use is not licensed.
-        </p>
+          <!-- The packaged builds travel further than the repository does, so
+               the terms are stated where someone who only has the binary will
+               still see them. -->
+          <p class="licence">
+            Free for noncommercial use under the
+            <a href="https://polyformproject.org/licenses/noncommercial/1.0.0"
+               target="_blank" rel="noreferrer">PolyForm Noncommercial 1.0.0</a>
+            licence. Commercial use is not licensed.
+          </p>
+        </div>
       </aside>
     </main>
 
