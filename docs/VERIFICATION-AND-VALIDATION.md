@@ -191,6 +191,23 @@ never asks the opponent to make a capture, and "capture fires exactly at the
 configured share" only checks that a lower share captures more. V-04 and V-07
 close those gaps.
 
+### Progress on fixes
+
+As of 2026-12-28. The findings above and the requirement statuses describe
+v1.5.1. They change when a fix is merged, not when it is written.
+
+| Findings | State | Evidence |
+| --- | --- | --- |
+| F-04, F-05, F-14 | Fixed in PR 20, not merged | Re-run in a browser on PR 23, which includes PR 20: no overlap, Enter on *New game* places nothing, page height 800 px at 1280×800 |
+| F-06, F-07, F-12, F-17 | Fixed in PR 23, not merged | The review's own checks re-run on PR 23: right-click places nothing, *small* gives 114 kites, 6 moves in 4 s after three presses of *New game*, malformed address answered with 400 |
+| F-08, F-09, F-10 | Fixed in PR 23, not merged | New automated tests; all 84 pass |
+| F-11, F-15, F-16, F-18, F-19 | Fixed in PR 23, not merged | Reported by that pull request; not re-run here. The manual's red-outline text is left to the scoring work |
+| F-01, F-02, F-03, F-13 | Open, in the scoring and balance work | — |
+
+The browser checks behind V-10 to V-12, V-14 and V-15 were run by script but
+are not in the repository, so those checks remain to be written. The two weak
+capture tests are also unchanged.
+
 ### Not checked in this review
 
 The Windows builds, the packaged Linux app, a Steam Deck, a physical controller
