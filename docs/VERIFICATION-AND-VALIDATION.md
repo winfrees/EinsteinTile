@@ -209,7 +209,8 @@ v1.5.1. They change when a fix is merged, not when it is written.
 | F-11, F-15, F-16, F-18, F-19 | Fixed in PR 23, not merged | Reported by that pull request; not re-run here. The manual's red-outline text is left to the scoring work |
 | F-02, F-13 | Fixed in PR 24, not merged | Reported by that pull request: every game in every batch was distinct, and the screen gives the reason for a win. Not re-run here. Deep still falls short of RUL-17 |
 | F-01 | Measured, fix recommended, waiting for Seth's choice | `docs/SCORING-OPTIONS.md` in PR 24 |
-| F-03, F-20 | Open | — |
+| F-20 | Being fixed in PR 24, not merged | The simulator takes a better generator, with a test for SIM-08. Results from v1.5.1 seeds, including the 120-game figure in F-01, will not replay afterwards |
+| F-03 | Open | — |
 
 The browser checks behind V-10 to V-12, V-14 and V-15 were run by script but
 are not in the repository, so those checks remain to be written. The two weak
