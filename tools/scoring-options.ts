@@ -10,6 +10,7 @@
  *   npm run build && node build/tools/scoring-options.js --games 60 --level search
  *
  *   ... --set first     opening and turn-order rules at 11, 10 and 9 contacts
+ *   ... --set contacts  10, 9 and 8 contacts only
  *
  * Games are spread over worker threads (--threads, default 3).
  */
@@ -62,7 +63,13 @@ const FIRST_MOVE: Rule[] = [11, 10, 9].flatMap((contacts): Rule[] => {
   ];
 });
 
-const SETS: Record<string, Rule[]> = { scoring: SCORING, first: FIRST_MOVE };
+/** Just the contact counts, for slower levels. */
+const CONTACTS: Rule[] = [10, 9, 8].map((contacts) => ({
+  name: `${contacts} of 14`,
+  config: { captureShare: contacts / 14 - 0.01 },
+}));
+
+const SETS: Record<string, Rule[]> = { scoring: SCORING, first: FIRST_MOVE, contacts: CONTACTS };
 
 /**
  * mulberry32. The simulator's own generator gives neighbouring seeds related
