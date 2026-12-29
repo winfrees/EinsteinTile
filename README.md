@@ -40,12 +40,16 @@ npm test             # 53 tests, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
-Your tile follows the cursor at all times: it snaps to the nearest legal spot in
-your colour, and floats free in grey when none is in range. A readout in the top
-corner shows the same tile at its true orientation with the number of places it
+Each turn opens with your tile outlined on a legal spot beside the last one
+placed. Move the mouse and it follows, snapping to the nearest legal spot in your
+colour and floating free in grey when none is in range. A readout beside the
+board shows the same tile at its true orientation with the number of places it
 fits, so handedness and rotation are readable without moving the mouse.
 <kbd>R</kbd> rotates — skipping orientations that fit nowhere — and <kbd>F</kbd>
 switches handedness, refusing when that hand is empty.
+
+The game is one screen that never scrolls: the board, turn and scores are always
+visible, with tabs for Play, Setup, Scoring, Sandbox and Help.
 
 Inventory, board size and the capture threshold can be set from the query string
 for playtesting, e.g. `?right=27&left=4&radius=3&share=0.7`.
@@ -184,7 +188,7 @@ Details that matter on a Deck specifically:
 | --- | --- |
 | 1280×800 panel | The window is clamped to the display's work area, so it never opens taller than the screen. Gaming Mode runs it fullscreen regardless. |
 | Touchscreen | A tap places a tile. The press position is read from the tap itself, so touch does not depend on a prior mouse-style hover. |
-| Controls | In Gaming Mode, nothing to configure: the game reads the controller directly. The stick steps between legal placements, **A** places, **X**/**RB** rotate, **Y** flips hand, **B** undoes, **Start** passes. In **Desktop Mode** Steam Input turns the pad into a mouse and keyboard before any app sees it, so the buttons hit the desktop instead — play in Gaming Mode with a gamepad template, or bind the keys to the back grip buttons (D-pad → arrows, R4 → <kbd>Enter</kbd>, R5 → <kbd>R</kbd>, L4 → <kbd>F</kbd>, L5 → <kbd>U</kbd>, R1 → <kbd>P</kbd>) — the grips are never exposed to games as gamepad buttons, so keystrokes are the only route, and the keyboard reaches every action. The corner hint shows button names only when a controller is actually reaching the game. |
+| Controls | In Gaming Mode, nothing to configure: the game reads the controller directly. The stick steps between legal placements, **A** places, **X**/**RB** rotate, **Y** flips hand, **B** undoes, **Start** passes. In **Desktop Mode** Steam Input turns the pad into a mouse and keyboard before any app sees it, so the buttons hit the desktop instead — play in Gaming Mode with a gamepad template, or bind the keys to the back grip buttons (D-pad → arrows, R4 → <kbd>Enter</kbd>, R5 → <kbd>R</kbd>, L4 → <kbd>F</kbd>, L5 → <kbd>U</kbd>, R1 → <kbd>P</kbd>) — the grips are never exposed to games as gamepad buttons, so keystrokes are the only route, and the keyboard reaches every action. The hint beside the board shows button names only when a controller is actually reaching the game. |
 | FUSE | AppImages self-mount using FUSE. If yours refuses to start, run it as `./EinsteinTile-*.AppImage --appimage-extract-and-run`, or use the `tar.gz` instead. |
 | Sandbox | The AppImage launches with `--no-sandbox`, which is electron-builder's default for this format and what lets it run from an unprivileged path. |
 
@@ -205,7 +209,7 @@ product or service, is not covered.
 
 PolyForm's *Notices* section makes passing the terms along a condition of the
 licence to distribute at all, so `LICENSE.md` ships inside the packaged builds
-and the notice is shown in the app's own sidebar. `tools/stage-desktop.js` puts
+and the notice is shown in the app's Help tab. `tools/stage-desktop.js` puts
 it there; the Windows installer shows it on its licence page.
 
 If you want the software for something commercial, ask — this is a licence
@@ -237,7 +241,7 @@ uses a single handedness. Exactly one candidate survives, and
 
 ## Playing the computer
 
-Pick an opponent for Teal in the sidebar: *easy* plays at random, *normal* takes
+Pick an opponent for Teal in the *Setup* tab: *easy* plays at random, *normal* takes
 the best position after one move, *deep* searches a ply further. Measured at
 radius 4 with soft capture, *deep* beats *normal* 75% of the time and *easy*
 100%. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
@@ -251,7 +255,7 @@ npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
 Two AIs can play each other, both to watch and to gather data.
 
 **In the app**: set both seats to an AI to watch a game play itself, with a
-speed control. The *Sandbox* panel runs headless batches — pick the two levels,
+speed control. The *Sandbox* tab runs headless batches — pick the two levels,
 the number of games and any rule settings, and it reports win rates with a
 standard error, conversions, placements, score margins, lead changes and left-
 tile usage. Results export as JSON, per-game CSV, or per-ply CSV.
