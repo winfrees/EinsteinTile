@@ -85,9 +85,11 @@ every row were distinct. Tiebreaks were applied to finished games, since they do
 not affect how the computer plays. The best of many options tends to look a
 little better than it is, so the chosen rule should be checked on new seeds.
 
-The simulator's usual random numbers sample openings unevenly in small batches:
+The simulator's old random numbers sampled openings unevenly in small batches:
 60 games of today's rule gave the first player 72% from one starting seed and 49%
-from another. The first-move and 8–10 contact batches use a better generator.
+from another. The simulator now uses a better generator, as the first-move and
+8–10 contact batches did. The earlier batch used the old one, so rerunning it
+gives slightly different figures.
 
 ```sh
 npm run build

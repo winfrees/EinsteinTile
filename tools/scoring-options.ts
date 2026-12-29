@@ -33,6 +33,7 @@ import {
   standing,
   tileCounts,
 } from "../packages/rules/src/game.js";
+import { rng } from "../packages/sim/src/runner.js";
 import { cellVertices } from "../packages/geometry/src/kite.js";
 import { toCartesian } from "../packages/geometry/src/point.js";
 
@@ -70,21 +71,6 @@ const CONTACTS: Rule[] = [10, 9, 8].map((contacts) => ({
 }));
 
 const SETS: Record<string, Rule[]> = { scoring: SCORING, first: FIRST_MOVE, contacts: CONTACTS };
-
-/**
- * mulberry32. The simulator's own generator gives neighbouring seeds related
- * first draws, so a batch samples the openings unevenly: at 60 games, one base
- * seed gave the first seat 72% and another 49%. This one scrambles the seed.
- */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(a ^ (a >>> 15), a | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
-  };
-}
 
 /** Distance of a placement's centre from the middle of the board. */
 function fromCentre(move: Move): number {

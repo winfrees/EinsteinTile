@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { formatComparison, formatReport, summarize, toCsv, toJson, toMoveCsv } from "../src/report.js";
-import { DEFAULT_SETUP, runGame, runSimulation } from "../src/runner.js";
+import { DEFAULT_SETUP, rng, runGame, runSimulation } from "../src/runner.js";
 import type { SimSetup } from "../src/types.js";
 
 function setup(overrides: Partial<SimSetup> = {}): SimSetup {
@@ -146,13 +146,15 @@ test("reports render without throwing on any outcome", () => {
 });
 
 test("a mirror match is close to even, and a stronger player is not", () => {
+  // Most games on this small board are drawn, so 12 games can leave only two
+  // decided ones. 60 leaves enough for the share to mean something.
   const mirror = summarize(
     runSimulation(
-      setup({ games: 12, players: [{ label: "A", level: "greedy" }, { label: "B", level: "greedy" }] }),
+      setup({ games: 60, players: [{ label: "A", level: "greedy" }, { label: "B", level: "greedy" }] }),
     ).records,
   );
   assert.ok(
-    Math.abs(mirror.winRateA - 0.5) < 0.45,
+    Math.abs(mirror.winRateA - 0.5) < 0.25,
     `a mirror match should not be lopsided, got ${mirror.winRateA}`,
   );
 
@@ -166,8 +168,8 @@ test("a mirror match is close to even, and a stronger player is not", () => {
     ).records,
   );
   assert.ok(
-    uneven.winRateA > mirror.winRateA - 0.2,
-    "greedy should not lose to random",
+    uneven.winRateA > 0.5,
+    `greedy should beat random, got ${uneven.winRateA}`,
   );
 });
 
@@ -208,4 +210,13 @@ test("repeated games are counted and get no error margin", () => {
   const repeated = { ...result, records: [record, record, record, record] };
   assert.equal(summarize(repeated.records).distinctGames, 1);
   assert.match(formatReport(repeated), /only 1 of 4 games are distinct/);
+});
+
+test("the first draws of a batch do not step in a pattern", () => {
+  // Games are seeded 7919 apart. Successive first draws must not differ by a
+  // constant, or a short batch walks through the openings instead of sampling.
+  const first = Array.from({ length: 60 }, (_, i) => rng(1 + i * 7919)());
+  const steps = first.slice(1).map((x, i) => (((x - first[i]) % 1) + 1) % 1);
+  assert.ok(new Set(steps.map((d) => d.toFixed(2))).size > 25, "steps between games repeat");
+  assert.equal(rng(7)(), rng(7)());
 });
