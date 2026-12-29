@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Solo white light sketch</title>
+<meta name="claude:search" content="A playable sketch of a one-player tile puzzle built on the Hat, the aperiodic monotile. Each tile starts as a single hue with its own texture. Fitting tiles closer together blends the colors, and the best possible shape turns pure white. Dark board, bright colored tiles, two score bars.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#14161a;color:#e6e8ec;font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;padding:16px;height:100%;min-height:560px}
+#board{width:100%;height:100%;min-height:0;background:#0b0c0f;border-radius:12px;touch-action:none;cursor:crosshair;display:block}
+#board:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+aside{display:flex;flex-direction:column;gap:14px;overflow:auto}
+h1{font-size:24px;line-height:1.1;margin:0}
+p{margin:0;color:#b4bac5}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;color:inherit;background:#262b33;border:0;border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;flex:1 1 auto}
+button:hover{background:#343b46}
+button[aria-pressed=true]{background:#e6e8ec;color:#14161a}
+button:disabled{opacity:.4;cursor:default}
+.bar{height:12px;border-radius:6px;background:#262b33;overflow:hidden;position:relative;margin-top:4px}
+.bar i{display:block;height:100%;background:#8b93a1;border-radius:6px}
+#total i{background:none}#total i::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#d8433b,#d9b52f 25%,#3cb35a 45%,#3f8fe0 65%,#fff);clip-path:inset(0 calc(100% - var(--v,0%)) 0 0 round 6px)}
+.line{display:flex;justify-content:space-between}
+.line b{font-variant-numeric:tabular-nums}
+#say{color:#e6e8ec;min-height:3em}
+details{padding:0 16px 24px;max-width:1240px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+#stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+#stages figure{margin:0;background:#0b0c0f;border-radius:12px;padding:8px 8px 12px;text-align:center}
+#stages svg{width:100%;aspect-ratio:1;display:block}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);height:auto}#board{height:auto;aspect-ratio:1;max-height:62vh}#stages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<svg id="board" tabindex="0" role="application" aria-label="Board. Arrow keys aim, Enter places, R rotates, F flips, U undoes."></svg>
+<aside>
+<h1>Make it white</h1>
+<p>Every tile starts as one hue. Pack them close, and the light adds up. Only the best shape is pure white.</p>
+<div class="row" id="sets" role="group" aria-label="Tiles in the set"></div>
+<div>
+<div class="line"><span>Space used</span><b id="sv"></b></div><div class="bar" id="space"><i></i></div>
+<div class="line" style="margin-top:8px"><span>Edges touching</span><b id="cv"></b></div><div class="bar" id="contact"><i></i></div>
+<div class="line" style="margin-top:8px"><span>Whole shape, of best</span><b id="tv"></b></div><div class="bar" id="total"><i></i></div>
+</div>
+<p id="hand"></p>
+<div class="row">
+<button id="place">Place</button><button id="rot">Rotate</button><button id="flip">Flip</button>
+<button id="undo">Undo</button><button id="clear">Clear</button><button id="best">Show the best</button>
+</div>
+<p id="say" role="status"></p>
+</aside>
+</main>
+<details id="more"><summary>Watch a set of seven turn white (this shows its answer)</summary><div id="stages"></div></details>
+<script>
+{
+const DATA = /*DATA*/{"forms":[{"cells":[[-5,-5],[5,-5],[5,5],[10,0],[14,8],[19,-3],[19,3],[29,-3]],"outline":[[0,0],[-3,-1],[-2,-2],[2,-2],[3,-1],[6,-2],[9,-1],[8,0],[6,0],[6,2],[3,3],[2,2],[0,2]],"edges":[[-3,-1,3],[-5,-3,1],[-2,-4,1],[2,-4,1],[5,-3,1],[2,4,1],[0,2,3],[9,5,3],[5,5,1],[9,-3,3],[12,2,3],[15,-3,3],[17,-1,1],[14,0,1]]},{"cells":[[-5,5],[-5,11],[5,-5],[5,5],[5,11],[10,0],[14,8],[19,13]],"outline":[[-2,2],[-3,1],[0,0],[0,-2],[2,-2],[4,0],[3,1],[6,2],[6,4],[4,4],[3,3],[0,4],[-3,3]],"edges":[[-5,3,1],[-3,1,3],[-3,7,3],[-5,5,1],[0,-2,3],[2,-4,1],[5,-3,1],[3,7,3],[7,-1,1],[7,1,1],[9,3,3],[12,6,3],[10,8,1],[7,7,1]]},{"cells":[[5,-5],[10,0],[14,-8],[14,8],[19,-3],[19,3],[29,-3],[34,-8]],"outline":[[0,0],[0,-2],[2,-2],[3,-3],[6,-2],[9,-3],[10,-2],[8,0],[6,0],[6,2],[3,3],[2,2],[3,1]],"edges":[[0,-2,3],[2,-4,1],[3,1,3],[5,-5,1],[9,-5,3],[9,5,3],[5,5,1],[5,3,1],[12,2,3],[17,-1,1],[14,0,1],[15,-5,3],[19,-5,1],[19,-3,1]]},{"cells":[[-5,-5],[5,-11],[5,-5],[10,-16],[14,-8],[19,-13],[19,-3],[29,-3]],"outline":[[0,0],[-3,-1],[-2,-2],[0,-2],[0,-4],[3,-5],[4,-4],[6,-4],[6,-2],[9,-1],[8,0],[4,0],[3,-1]],"edges":[[-3,-1,3],[-5,-3,1],[-2,-4,1],[0,-6,3],[3,-1,3],[3,-9,3],[7,-9,1],[10,-8,1],[12,-6,3],[10,0,1],[7,-1,1],[15,-3,3],[17,-1,1],[14,0,1]]},{"cells":[[5,-5],[10,0],[14,8],[19,-3],[19,3],[19,13],[29,-3],[29,3]],"outline":[[0,0],[0,-2],[2,-2],[3,-1],[6,-2],[9,-1],[8,0],[9,1],[6,2],[6,4],[4,4],[2,2],[3,1]],"edges":[[0,-2,3],[2,-4,1],[5,-3,1],[3,1,3],[5,5,1],[5,3,1],[9,-3,3],[12,6,3],[10,8,1],[7,7,1],[15,-3,3],[17,-1,1],[17,1,1],[15,3,3]]},{"cells":[[-10,0],[-5,-5],[5,-11],[5,-5],[10,-16],[10,0],[14,-8],[19,-3]],"outline":[[0,0],[-3,1],[-4,0],[-2,-2],[0,-2],[0,-4],[3,-5],[4,-4],[3,-3],[6,-2],[6,0],[4,0],[3,1]],"edges":[[-3,1,3],[-7,1,1],[-7,-1,1],[-5,-3,1],[-2,-4,1],[0,-6,3],[3,-9,3],[7,-9,1],[7,-7,1],[7,1,1],[3,1,3],[9,-5,3],[12,-2,3],[10,0,1]]},{"cells":[[-5,5],[5,-5],[5,5],[10,0],[14,-8],[19,-3],[19,3],[29,3]],"outline":[[-2,2],[-3,1],[0,0],[0,-2],[2,-2],[3,-3],[6,-2],[6,0],[8,0],[9,1],[6,2],[3,1],[2,2]],"edges":[[-2,4,1],[-5,3,1],[-3,1,3],[0,-2,3],[2,-4,1],[5,3,1],[2,4,1],[5,-5,1],[9,-5,3],[12,-2,3],[9,3,3],[14,0,1],[17,1,1],[15,3,3]]},{"cells":[[-10,0],[-5,5],[5,5],[5,11],[10,0],[10,16],[14,8],[19,3]],"outline":[[-4,0],[-3,-1],[0,0],[3,-1],[4,0],[6,0],[6,2],[3,3],[4,4],[3,5],[0,4],[0,2],[-2,2]],"edges":[[-7,1,1],[-7,-1,1],[-3,-1,3],[-2,4,1],[-5,3,1],[0,6,3],[3,-1,3],[7,-1,1],[7,7,1],[7,9,1],[3,9,3],[9,5,3],[10,0,1],[12,2,3]]},{"cells":[[5,5],[10,0],[14,-8],[19,-13],[19,-3],[19,3],[29,-3],[29,3]],"outline":[[3,1],[2,2],[0,2],[0,0],[3,-1],[2,-2],[4,-4],[6,-4],[6,-2],[9,-1],[8,0],[9,1],[6,2]],"edges":[[5,3,1],[2,4,1],[0,2,3],[3,-1,3],[5,-3,1],[5,-5,1],[7,-7,1],[10,-8,1],[12,-6,3],[9,3,3],[15,-3,3],[17,-1,1],[17,1,1],[15,3,3]]},{"cells":[[-5,5],[5,5],[5,11],[10,16],[14,8],[19,3],[19,13],[29,3]],"outline":[[0,2],[-2,2],[-3,1],[0,0],[3,1],[4,0],[8,0],[9,1],[6,2],[6,4],[4,4],[3,5],[0,4]],"edges":[[-2,4,1],[-5,3,1],[-3,1,3],[3,1,3],[0,6,3],[7,9,1],[3,9,3],[7,1,1],[10,0,1],[12,6,3],[10,8,1],[14,0,1],[17,1,1],[15,3,3]]},{"cells":[[5,5],[10,0],[14,-8],[14,8],[19,-3],[19,3],[29,3],[34,8]],"outline":[[2,2],[0,2],[0,0],[3,-1],[2,-2],[3,-3],[6,-2],[6,0],[8,0],[10,2],[9,3],[6,2],[3,3]],"edges":[[2,4,1],[0,2,3],[3,-1,3],[5,-3,1],[5,-5,1],[9,-5,3],[9,5,3],[5,5,1],[12,-2,3],[14,0,1],[17,1,1],[19,3,1],[19,5,1],[15,5,3]]},{"cells":[[-5,5],[-5,11],[5,5],[5,11],[5,21],[10,16],[14,8],[19,3]],"outline":[[-2,2],[-3,1],[0,0],[3,1],[4,0],[6,0],[6,2],[3,3],[4,4],[2,6],[0,6],[0,4],[-3,3]],"edges":[[-5,3,1],[-3,1,3],[-3,7,3],[-5,5,1],[3,1,3],[5,11,1],[2,12,1],[0,10,3],[7,7,1],[7,9,1],[9,5,3],[7,1,1],[10,0,1],[12,2,3]]}],"sets":[{"id":"three","right":3,"left":0,"exact":true,"best":{"space":0.8,"contact":0.4058274195579777,"score":1.2058274195579777},"ties":1,"second":1.1564656223472949,"random":{"min":0.4622075779943993,"median":0.7079449304187614,"max":0.9590639618820599},"greedy":{"min":0.9189058873063037,"median":0.9189058873063037,"max":0.9189058873063037},"layout":[{"o":0,"at":[0,0]},{"o":4,"at":[0,4]},{"o":2,"at":[6,2]}],"stages":[[{"o":0,"at":[0,0]},{"o":5,"at":[12,0]},{"o":2,"at":[-12,0]}],[{"o":0,"at":[0,0]},{"o":2,"at":[0,-4]},{"o":0,"at":[0,4]}],[{"o":0,"at":[0,0]},{"o":5,"at":[-6,-2]},{"o":0,"at":[0,-4]}]]},{"id":"four","right":3,"left":1,"exact":true,"best":{"space":0.8311688311688312,"contact":0.5,"score":1.3311688311688312},"ties":1,"second":1.3261480509990917,"random":{"min":0.4112550364987826,"median":0.6206360064239788,"max":0.9451023505265858},"greedy":{"min":0.8990691013575527,"median":0.9591557709319686,"max":1},"layout":[{"o":0,"at":[0,0]},{"o":6,"at":[-6,2]},{"o":2,"at":[-12,0]},{"o":3,"at":[-6,-2]}],"stages":[[{"o":4,"at":[0,0]},{"o":3,"at":[-6,-2]},{"o":2,"at":[-6,6]},{"o":6,"at":[-12,0]}],[{"o":5,"at":[0,4]},{"o":4,"at":[-6,6]},{"o":10,"at":[0,8]},{"o":1,"at":[12,8]}],[{"o":3,"at":[0,4]},{"o":7,"at":[6,-2]},{"o":4,"at":[-6,-2]},{"o":1,"at":[-6,2]}]]},{"id":"seven","right":6,"left":1,"exact":false,"best":{"space":0.8549618320610687,"contact":0.6138694700315731,"score":1.4688313020926418},"ties":1,"second":1.4559747331894677,"random":{"min":0.3632249267908395,"median":0.5642467782087716,"max":0.8242241146485533},"greedy":{"min":0.8471286605978376,"median":0.940755811415476,"max":1},"layout":[{"o":0,"at":[0,0]},{"o":10,"at":[-6,2]},{"o":1,"at":[6,2]},{"o":0,"at":[-6,6]},{"o":2,"at":[0,8]},{"o":4,"at":[-6,10]},{"o":4,"at":[-12,0]}],"stages":[[{"o":0,"at":[0,0]},{"o":1,"at":[0,4]},{"o":5,"at":[6,10]},{"o":3,"at":[-6,-2]},{"o":0,"at":[0,12]},{"o":5,"at":[-6,10]},{"o":9,"at":[-18,10]}],[{"o":0,"at":[0,0]},{"o":1,"at":[-6,-2]},{"o":0,"at":[0,4]},{"o":1,"at":[-12,0]},{"o":2,"at":[-12,-4]},{"o":5,"at":[-18,6]},{"o":6,"at":[-6,6]}],[{"o":4,"at":[0,0]},{"o":5,"at":[6,-2]},{"o":5,"at":[12,0]},{"o":1,"at":[12,-8]},{"o":11,"at":[12,0]},{"o":5,"at":[6,6]},{"o":4,"at":[0,-8]}]]},{"id":"twelve","right":10,"left":2,"exact":false,"best":{"space":0.8648648648648649,"contact":0.6980575268140076,"score":1.5629223916788724},"ties":1,"second":1.5571179294985713,"random":{"min":0.3663258354266364,"median":0.5188526922827701,"max":0.6730341912704125},"greedy":{"min":0.856433629192819,"median":0.9365978612296283,"max":0.9866219711099277},"layout":[{"o":0,"at":[0,0]},{"o":10,"at":[-6,2]},{"o":1,"at":[6,2]},{"o":0,"at":[-6,6]},{"o":2,"at":[0,8]},{"o":4,"at":[-6,10]},{"o":6,"at":[6,10]},{"o":3,"at":[0,16]},{"o":2,"at":[6,14]},{"o":0,"at":[12,8]},{"o":0,"at":[12,4]},{"o":4,"at":[-12,0]}],"stages":[[{"o":4,"at":[0,0]},{"o":0,"at":[6,6]},{"o":10,"at":[12,8]},{"o":5,"at":[24,12]},{"o":5,"at":[12,4]},{"o":2,"at":[18,6]},{"o":1,"at":[24,0]},{"o":1,"at":[12,-4]},{"o":2,"at":[24,-4]},{"o":0,"at":[36,-4]},{"o":10,"at":[0,8]},{"o":1,"at":[30,6]}],[{"o":5,"at":[0,4]},{"o":0,"at":[6,6]},{"o":4,"at":[12,8]},{"o":0,"at":[6,2]},{"o":7,"at":[18,2]},{"o":0,"at":[18,14]},{"o":8,"at":[18,10]},{"o":0,"at":[18,18]},{"o":4,"at":[24,8]},{"o":2,"at":[-12,4]},{"o":1,"at":[12,12]},{"o":0,"at":[6,10]}],[{"o":7,"at":[0,0]},{"o":1,"at":[6,2]},{"o":3,"at":[0,0]},{"o":4,"at":[6,-2]},{"o":3,"at":[12,4]},{"o":3,"at":[12,8]},{"o":2,"at":[18,6]},{"o":3,"at":[-6,6]},{"o":2,"at":[0,8]},{"o":6,"at":[6,10]},{"o":3,"at":[-6,10]},{"o":5,"at":[-12,8]}]]}]}/*END*/;
+const $ = (id) => document.getElementById(id);
+const R3 = Math.sqrt(3), PERIM = 6 * R3 + 8;
+const K = (p) => p[0] + "," + p[1];
+
+// --- Tiles. Points are the engine's integer grid; a tile is (orientation o,
+// translation at). Cells are keyed by the sum of four corners, edges by two.
+function tile(o, at) {
+  const f = DATA.forms[o], [x, y] = at;
+  return { o, at,
+    cells: f.cells.map((c) => K([c[0] + 4 * x, c[1] + 4 * y])),
+    edges: f.edges.map((e) => [K([e[0] + 2 * x, e[1] + 2 * y]), e[2] === 3 ? R3 : 1]),
+    pts: f.outline.map((p) => [p[0] + x, p[1] + y]) };
+}
+
+// --- Score. Same formula as tools/solo-best.ts.
+function hullArea(pts) {
+  const s = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (q) => { const h = []; for (const p of q) {
+    while (h.length > 1) { const a = h.at(-2), b = h.at(-1);
+      if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break; h.pop(); }
+    h.push(p); } h.pop(); return h; };
+  const h = [...half(s), ...half(s.reverse())];
+  return h.reduce((t, p, i) => { const q = h[(i + 1) % h.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 8;
+}
+function links(ts) { // shared edge length between each pair of tiles
+  const own = new Map(), m = ts.map(() => new Map());
+  ts.forEach((t, i) => t.edges.forEach(([k, l]) => {
+    if (!own.has(k)) return own.set(k, i);
+    const j = own.get(k); m[i].set(j, (m[i].get(j) || 0) + l); m[j].set(i, (m[j].get(i) || 0) + l);
+  }));
+  return m;
+}
+function measure(ts, N) {
+  if (!ts.length) return { space: 0, contact: 0, score: 0, links: [] };
+  const lk = links(ts);
+  const both = lk.reduce((s, m) => s + [...m.values()].reduce((a, b) => a + b, 0), 0);
+  const space = (ts.length / N) * 8 * ts.length / hullArea(ts.flatMap((t) => t.pts));
+  const contact = both / (N * PERIM);
+  return { space, contact, score: space + contact, links: lk };
+}
+
+// --- Light. Orientation picks the hue. Neighbours add their light through the
+// edges they share; the whole shape's score then lifts everything to white.
+const lin = (c) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+const gam = (c) => Math.round(255 * (c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055));
+function hue(o) {
+  const h = (o % 6) * 60 + (o > 5 ? 30 : 0), f = (n) => { const k = (n + h / 30) % 12; return .5 - .42 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return [f(0), f(8), f(4)].map(lin);
+}
+const done = (m, best) => m.score >= best - 1e-9;
+function whiteness(m, best) {
+  if (done(m, best)) return 1;
+  const g = Math.max(0, (m.score / best - .45) / .55);
+  return .85 * g ** 2.5; // the last step to white is only for the best shape
+}
+function light(ts, m, w) {
+  return ts.map((t, i) => {
+    let c = hue(t.o);
+    for (const [j, l] of m.links[i]) { const n = hue(ts[j].o); c = c.map((v, k) => v + 1.6 * (l / PERIM) * n[k]); }
+    const top = Math.max(1, ...c);
+    return "rgb(" + c.map((v) => gam(v / top + (1 - v / top) * w)).join() + ")";
+  });
+}
+
+// --- Drawing
+const X = (p) => (p[0] / 2).toFixed(3) + " " + (-p[1] * R3 / 2).toFixed(3);
+const path = (pts) => "M" + pts.map(X).join("L") + "Z";
+const defs = DATA.forms.map((_, o) => o < 6
+  ? `<pattern id="t${o}" width=".9" height=".9" patternUnits="userSpaceOnUse" patternTransform="rotate(${o * 30})"><path d="M0 .45H.9" stroke="#000" stroke-width=".3"/></pattern>`
+  : `<pattern id="t${o}" width=".9" height=".9" patternUnits="userSpaceOnUse" patternTransform="rotate(${o * 30})"><circle cx=".45" cy=".45" r=".2"/></pattern>`).join("");
+function shape(ts, m, best) {
+  const w = whiteness(m, best), col = light(ts, m, w);
+  return ts.map((t, i) => {
+    const d = path(t.pts), touch = [...m.links[i].values()].reduce((a, b) => a + b, 0) / PERIM;
+    const tex = w === 1 ? 0 : .5 * (1 - w) * (1 - .6 * touch);
+    return `<path d="${d}" fill="${col[i]}" stroke="${w === 1 ? "#fff" : "#0b0c0f"}" stroke-opacity="${w === 1 ? 1 : (.9 - .6 * w).toFixed(2)}" stroke-width="${w === 1 ? .06 : .16}" stroke-linejoin="round"/>` +
+      `<path d="${d}" fill="url(#t${t.o})" opacity="${tex.toFixed(2)}"/>`;
+  }).join("");
+}
+function fit(ts, pad) {
+  const xs = ts.flatMap((t) => t.pts.map((p) => p[0] / 2)), ys = ts.flatMap((t) => t.pts.map((p) => -p[1] * R3 / 2));
+  const a = Math.min(...xs), b = Math.max(...xs), c = Math.min(...ys), d = Math.max(...ys), s = Math.max(b - a, d - c) + 2 * pad;
+  return [(a + b - s) / 2, (c + d - s) / 2, s, s];
+}
+
+// --- Play
+let set, placed, past, o, ghost, legal, aim, shown, view;
+const lefts = () => placed.filter((t) => t.o > 5).length;
+const left = (h) => h ? set.left - lefts() : set.right - (placed.length - lefts());
+const mid = (t) => t.pts.reduce((a, p) => [a[0] + p[0] / 2 / 13, a[1] - p[1] * R3 / 2 / 13], [0, 0]);
+
+function choices(or) { // every legal spot for an orientation
+  if (!placed.length) return [tile(or, [0, 0])];
+  const occ = new Set(placed.flatMap((t) => t.cells)), rim = new Set(placed.flatMap((t) => t.edges.map((e) => e[0])));
+  const out = [], xs = placed.flatMap((t) => t.at);
+  const lo = Math.min(...xs) - 24, hi = Math.max(...xs) + 24;
+  for (let a = Math.floor(lo / 6); a * 6 <= hi; a++) for (let b = Math.floor((lo - 2 * a) / 4); 2 * a + 4 * b <= hi; b++) {
+    const t = tile(or, [6 * a, 2 * a + 4 * b]);
+    if (t.edges.some((e) => rim.has(e[0])) && !t.cells.some((c) => occ.has(c)) &&
+      t.pts.every((p) => { const x = p[0] / 2, y = -p[1] * R3 / 2; return x > view[0] && y > view[1] && x < view[0] + view[2] && y < view[1] + view[3]; })) out.push(t);
+  }
+  return out;
+}
+function aimAt(p) {
+  aim = p; let d = Infinity; ghost = null;
+  for (const t of legal) { const q = mid(t), e = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (e < d) { d = e; ghost = t; } }
+}
+function next() { // refresh the hand and put the outline beside the last tile
+  if (placed.length < set.right + set.left && !left(o > 5)) o = (o + 6) % 12;
+  legal = placed.length < set.right + set.left ? choices(o) : [];
+  aimAt(aim);
+  draw();
+}
+function put() {
+  if (!ghost) return;
+  past.push(placed); placed = [...placed, ghost]; shown = false; aim = mid(ghost); next();
+}
+function lift(i) {
+  past.push(placed); o = placed[i].o; aim = mid(placed[i]); placed = placed.filter((_, j) => j !== i); shown = false; next();
+}
+function turn(step) { o = o - o % 6 + (o % 6 + step + 6) % 6; next(); }
+function flip() { if (left(o < 6)) { o = (o + 6) % 12; next(); } }
+function undo() { if (past.length) { placed = past.pop(); shown = false; next(); } }
+
+function draw() {
+  const N = set.right + set.left, m = measure(placed, N), r = m.score / set.best.score;
+  $("board").setAttribute("viewBox", view.join(" "));
+  $("board").innerHTML = `<defs>${defs}</defs>` + shape(placed, m, set.best.score) +
+    (ghost ? `<path d="${path(ghost.pts)}" fill="rgb(${hue(o).map(gam).join()})" fill-opacity=".4" stroke="#fff" stroke-width=".18" stroke-dasharray=".5 .35"/>` : "");
+  const pc = (v) => Math.floor(v * 100 + 1e-9) + "%";
+  for (const [id, b, v] of [["sv", "space", m.space], ["cv", "contact", m.contact], ["tv", "total", r]]) {
+    $(id).textContent = pc(v); const i = $(b).firstChild, w = Math.min(100, v * 100) + "%"; i.style.width = w; i.style.setProperty("--v", w);
+  }
+  const full = placed.length === N, win = full && done(m, set.best.score), beat = m.score > set.best.score + 1e-9;
+  $("hand").textContent = `In hand: ${left(0)} right, ${left(1)} left (reflected).`;
+  $("say").textContent = shown ? "This is the best shape. Clear to try it yourself."
+    : beat ? "White, and better than the best shape we knew."
+    : win ? "White. That is the best shape."
+    : full ? "All placed, but not white yet. Click a tile to pick it up and try it elsewhere."
+    : "Click to place. Click a placed tile to pick it up.";
+  $("place").disabled = !ghost; $("undo").disabled = !past.length; $("clear").disabled = !placed.length;
+  $("flip").disabled = !left(o < 6) || full; $("rot").disabled = full;
+  document.querySelectorAll("#sets button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === set.id));
+}
+function start(id, seed = []) {
+  set = DATA.sets.find((s) => s.id === id);
+  const s = 5 * Math.sqrt(set.right + set.left) + 11;
+  view = [-s / 2 + 1, -s / 2, s, s];
+  placed = seed; past = []; o = 0; aim = seed.length ? mid(seed.at(-1)) : [0, 0]; shown = false; next();
+}
+
+$("sets").innerHTML = DATA.sets.map((s) => `<button data-id="${s.id}">${s.right + s.left} tiles</button>`).join("");
+$("sets").onclick = (e) => e.target.dataset.id && start(e.target.dataset.id);
+$("place").onclick = put; $("rot").onclick = () => turn(1); $("flip").onclick = flip; $("undo").onclick = undo;
+$("clear").onclick = () => { past.push(placed); placed = []; shown = false; aim = [0, 0]; next(); };
+$("best").onclick = () => {
+  past.push(placed);
+  const ts = set.layout.map((t) => tile(t.o, t.at)), v = fit(ts, 0);
+  // Slide by whole hexagons so the shape sits mid-board.
+  const a = Math.round((view[0] + view[2] / 2 - v[0] - v[2] / 2) * 2 / 6);
+  const b = Math.round((-(view[1] + view[3] / 2 - v[1] - v[3] / 2) * 2 / R3 - 2 * a) / 4);
+  placed = set.layout.map((t) => tile(t.o, [t.at[0] + 6 * a, t.at[1] + 2 * a + 4 * b]));
+  shown = true; next();
+};
+
+const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform($("board").getScreenCTM().inverse()); return [p.x, p.y]; };
+const inside = (t, p) => { let c = false; const q = t.pts.map((v) => [v[0] / 2, -v[1] * R3 / 2]);
+  q.forEach((a, i) => { const b = q[(i + 12) % 13]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }); return c; };
+let armed = false;
+$("board").onpointermove = (e) => { if (e.pointerType === "mouse" || e.buttons) { aimAt(at(e)); draw(); } };
+// Touch aims first and places on a second tap; a mouse is already aiming.
+$("board").onpointerdown = (e) => { armed = e.pointerType === "mouse" || (ghost && inside(ghost, at(e))); };
+$("board").onpointerup = (e) => {
+  if (e.button) return;
+  const p = at(e), i = placed.findIndex((t) => inside(t, p));
+  if (i >= 0) return lift(i);
+  if (armed) put(); else { aimAt(p); draw(); }
+};
+$("board").onwheel = (e) => { e.preventDefault(); if (ghost) turn(e.deltaY > 0 ? -1 : 1); };
+$("board").onkeydown = (e) => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (d && ghost) { // the nearest legal spot that way
+    const g = mid(ghost); let best = null, s = Infinity;
+    for (const t of legal) { const q = mid(t), f = (q[0] - g[0]) * d[0] + (q[1] - g[1]) * d[1], c = Math.abs((q[0] - g[0]) * d[1] - (q[1] - g[1]) * d[0]);
+      if (f > .1 && f + 2 * c < s) { s = f + 2 * c; best = t; } }
+    if (best) { ghost = best; aim = mid(best); draw(); }
+  } else if (e.key === "Enter" || e.key === " ") put();
+  else if (e.key === "r") turn(1); else if (e.key === "f") flip(); else if (e.key === "u") undo(); else return;
+  e.preventDefault();
+};
+
+{ // The strip: one set of seven, from hues to white.
+  const s = DATA.sets.find((x) => x.id === "seven");
+  $("stages").innerHTML = [...s.stages, s.layout].map((l) => {
+    const ts = l.map((t) => tile(t.o, t.at)), m = measure(ts, 7);
+    return `<figure><svg viewBox="${fit(ts, 1).join(" ")}">${shape(ts, m, s.best.score)}</svg><figcaption>${Math.floor(m.score / s.best.score * 100 + 1e-9)}% of best</figcaption></figure>`;
+  }).join("");
+}
+start("four", [tile(0, [0, 0])]);
+window.solo = { DATA, tile, measure, start, state: () => ({ placed, ghost, set }) }; // for checks
+}
+</script>
+</body>
+</html>

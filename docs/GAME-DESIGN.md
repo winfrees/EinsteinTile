@@ -19,7 +19,7 @@ On your turn, place exactly one tile from your inventory onto the patch, legally
 The first tile of the game is placed anywhere. Then optionally resolve captures
 (§4) and structure claims (§5), which are automatic and mandatory, not optional.
 
-Pass only when you have no legal move. Two consecutive passes, or both
+You may pass on any turn, even with a legal move available. Two consecutive passes, or both
 inventories empty, ends the game; highest score wins.
 
 ## 3. Legality tiers
