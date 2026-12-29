@@ -196,4 +196,4 @@ What each unmet requirement needs. The order is the recommended order of work.
 | 3 | UI-11, UI-12 | The result line gives the reason, for example "Amber wins 16 tiles to 15, no conversions". The threat list and hover text say "9 of 11 slots needed", and a legend explains the red outline. |
 | 3 | UI-13, UI-14, UI-15 | One screen-height layout: board, turn and score always visible, with tabs for setup, scoring, sandbox and help. Add a pattern or mark per player. |
 | 3 | AI-06 | Choose moves in a worker, as batches already do. |
-| 4 | RUL-16, RUL-17 | Compare candidate rules in the simulator. Candidates: 9 or 10 slots, a swap ("pie") rule, compensation for the second seat, points for tiles held. |
+| 4 | RUL-16, RUL-17, RUL-21 | Compare candidate rules in the simulator. Candidates: 9 or 10 slots, a swap ("pie") rule, compensation for the second seat, points for tiles held. |

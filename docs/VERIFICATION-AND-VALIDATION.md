@@ -60,7 +60,7 @@ Working rules:
 | V-17 Local server | DST-02, DST-07 | Only `127.0.0.1` is contacted. A malformed address gets 400 and the next request succeeds. Paths outside the app are refused | New |
 | V-18 Packaging | DST-01, DST-03, DST-04, DST-05 | Four files with the right version. Licence inside each. The Linux build starts and accepts a move. The workflow refuses a used tag | Existing in part |
 | V-19 Process | DST-06, DST-08, QUA-01…03 | Push triggers include the default branch. Documented commands run. No runtime dependencies. Documents reviewed against section 7 | New, inspection |
-| V-20 Balance | RUL-16, RUL-17 | See section 4.2 | New, simulation |
+| V-20 Balance | RUL-16, RUL-17, RUL-21 | See section 4.2 | New, simulation |
 
 RUL-18 to RUL-20 get checks when they are designed. RUL-20 should be tested
 against generated tilings whose structure is already known.
@@ -102,6 +102,12 @@ which settles very little.
 
 Check that games are distinct before trusting any standard error.
 
+A first-move strategy must pass the seat test at both normal and deep, and must
+not push conversions below their target. If it asks a player to choose, as a
+swap rule does, the computer must choose sensibly too, or the test says nothing
+about real play. Session C then checks that people understand it and find it
+fair.
+
 ## 5. Release checklist
 
 A release is ready when:
@@ -122,7 +128,7 @@ Every need, the requirements that serve it, and how each side is checked.
 | UN-01 | RUL-01, RUL-05, UI-09, QUA-03 | V-02, V-03, V-12, V-19 | A |
 | UN-02 | RUL-02, RUL-03, AI-06, UI-01…04, UI-15 | V-02, V-10, V-14, V-15 | A |
 | UN-03 | RUL-10, RUL-11, RUL-15, UI-11, UI-12 | V-03, V-04, V-05, V-13 | B |
-| UN-04 | RUL-04, RUL-06…08, RUL-16, RUL-17 | V-02, V-04, V-05, V-20 | C, balance |
+| UN-04 | RUL-04, RUL-06…08, RUL-16, RUL-17, RUL-21 | V-02, V-04, V-05, V-20 | C, balance |
 | UN-05 | AI-01, AI-03, AI-05, UI-10 | V-07, V-08, V-09, V-12 | C |
 | UN-06 | UI-06, UI-07 | V-11 | D |
 | UN-07 | DST-01…03, DST-07 | V-17, V-18 | E |
@@ -139,7 +145,8 @@ Every need, the requirements that serve it, and how each side is checked.
 ## 7. Findings from this review
 
 Found by reading the code, then confirmed by running it unless marked
-*(read)*. Nothing has been fixed yet.
+*(read)*. Apart from one
+document correction noted under F-19, nothing was fixed as part of the review.
 
 | ID | Severity | Finding | Evidence |
 | --- | --- | --- | --- |
@@ -173,8 +180,8 @@ Details for F-19:
 - MANUAL §6 says the red outline starts when an attacker holds 55% of the
   perimeter. It starts at 6 of 14 slots, or 43%. The heavy outline starts at 9
   of 14, or 64%, not 85%.
-- GAME-DESIGN §2 forbids passing with a move available. The manual and the code
-  allow it.
+- GAME-DESIGN §2 forbade passing with a move available. The manual and the code
+  allow it. *Corrected with this document, after Seth's decision.*
 - GAME-DESIGN §4 says corner contact counts a little. It counts for nothing.
 - ROADMAP names `windows-build.yml`; the file is `desktop-build.yml`.
 - The comment above `resolveCaptures` still describes strict removal.

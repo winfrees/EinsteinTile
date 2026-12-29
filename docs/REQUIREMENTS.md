@@ -14,6 +14,7 @@ Testable statements of what EinsteinTile shall do. Each traces up to a need in
 | **Observed** | Met by inspection, measurement or a run of the app in this review, but nothing automated guards it |
 | **Not met** | Today's build does something else. `F-nn` is the finding in the V&V document |
 | **Proposed** | New, from playtest feedback or this review. Needs Seth's agreement |
+| **Agreed** | New, and accepted by Seth |
 | **Planned** | Already in the roadmap, not built |
 
 IDs are permanent. A dropped requirement is marked withdrawn, never reused.
@@ -36,7 +37,7 @@ IDs are permanent. A dropped requirement is marked withdrawn, never reused.
 | RUL-02 | A placement shall be legal only if all eight kites are on the board and free and, after the opening move, it shares an edge with a placed tile. | UN-02 | Tested |
 | RUL-03 | The list of legal placements shall be complete and contain nothing illegal. | UN-02, UN-11 | Tested |
 | RUL-04 | Each player shall start with a configurable stock, 27 right and 4 left by default. Placing shall spend one of that hand, and an empty hand shall offer no moves. | UN-04 | Tested |
-| RUL-05 | Players shall alternate. A player may pass on any turn. Two passes in a row, or a position where neither player can move, shall end the game. | UN-01 | Tested for two passes; dead position not asserted directly. See decision 1 |
+| RUL-05 | Players shall alternate. A player may pass on any turn. Two passes in a row, or a position where neither player can move, shall end the game. | UN-01 | Tested for two passes; dead position not asserted directly |
 | RUL-06 | Under soft capture, a tile shall fall when the opponent holds at least the configured share of its 14 perimeter slots. Friendly tiles, empty slots and the board wall shall not count. | UN-04 | Tested in part: the exact boundary is not |
 | RUL-07 | A player's own placement shall never raise the threat on, or lose, one of their own tiles. | UN-04 | Tested |
 | RUL-08 | A captured tile shall change owner and stay in place. Captures shall cascade until nothing more falls, and shall always terminate. | UN-04 | Tested |
@@ -47,8 +48,9 @@ IDs are permanent. A dropped requirement is marked withdrawn, never reused.
 | RUL-13 | Settings outside their valid range shall be rejected with a reason. | UN-10 | **Not met** (F-09) |
 | RUL-14 | The engine's default settings shall be the documented defaults. | UN-10, UN-12 | **Not met** (F-10) |
 | RUL-15 | The capture threshold shall be set and shown as a whole number of slots out of 14. | UN-03, UN-10 | Proposed (F-03) |
-| RUL-16 | Neither seat shall win more than 55% of decided games between equal opponents at default settings. | UN-04 | Proposed; currently **not met** (F-01) |
-| RUL-17 | At default settings, at least 90% of games between equal computer opponents, at every level, shall contain a conversion. | UN-04 | Proposed; currently **not met** (F-02) |
+| RUL-16 | Neither seat shall win more than 55% of decided games between equal opponents at default settings. | UN-04 | Agreed; currently **not met** (F-01) |
+| RUL-17 | At default settings, at least 90% of games between equal computer opponents, at every level, shall contain a conversion. | UN-04 | Agreed; currently **not met** (F-02) |
+| RUL-21 | The default rules shall include a way to offset the advantage of moving first. It shall be explained to players on screen and work both against a person and against the computer. | UN-04 | Agreed; currently **not met** (F-01). Strategy to be chosen |
 | RUL-18 | Tier 2 legality shall forbid placements that leave a gap no tile can fill. | UN-14 | Planned |
 | RUL-19 | Tier 3 legality shall keep the patch extendable to a true Hat tiling. | UN-14 | Planned |
 | RUL-20 | Completed metatiles and supertiles shall be recognised and scored by order and owner. | UN-14 | Planned |
@@ -119,12 +121,17 @@ UN-15 (shape evolution) and UN-16 (solo mode) need a design first. "Evolves",
 anything can be tested. UN-17 (physical tiles) stays deferred; see
 [HARDWARE.md](HARDWARE.md).
 
-## 8. Decisions for Seth
+## 8. Decisions
 
-1. **May a player pass when they still have a move?** The manual and the code
-   say yes. GAME-DESIGN §2 says no. RUL-05 follows the manual.
-2. **Are the balance targets right?** RUL-16 (55%) and RUL-17 (90%) are
-   proposed numbers, not measured preferences.
-3. **How should low-scoring games be fixed?** An easier capture threshold, a
-   different tiebreak, or points for tiles held would each address P2
-   differently. The simulator can compare them once F-02 is fixed.
+Agreed by Seth on 2026-12-28:
+
+1. **Passing is allowed on any turn**, even with a move available (RUL-05).
+2. **The balance targets stand:** no seat above 55% of decided games (RUL-16),
+   and conversions in at least 90% of games (RUL-17).
+3. **Easier scoring is chosen by comparison.** Deep is fixed first. Then fewer
+   slots to convert, points for tiles held, and a different tiebreak are
+   compared in the simulator.
+4. **The game needs a way to even out who goes first** (RUL-21).
+
+Still open: which scoring change, and which first-move strategy. Both wait for
+the simulator results.
