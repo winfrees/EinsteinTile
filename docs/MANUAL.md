@@ -389,8 +389,7 @@ Three strengths, set per seat:
 | **normal** | plays the best position after one move |
 | **deep** | searches a ply further, weighing the opponent's best reply |
 
-Measured at radius 4 under the earlier 11-slot rule, **deep beats normal 75% of the time
-and easy 100%.** The *Speed* dropdown controls how long the computer pauses
+Measured at radius 4, **deep beats normal 83% of the time** (60 games). The *Speed* dropdown controls how long the computer pauses
 before moving — instant, fast, normal, slow — purely for watchability.
 
 The evaluation weighs, in descending order: captures available, pressure it can

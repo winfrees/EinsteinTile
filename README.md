@@ -244,8 +244,7 @@ uses a single handedness. Exactly one candidate survives, and
 
 Pick an opponent for Teal in the *Setup* tab: *easy* plays at random, *normal* takes
 the best position after one move, *deep* searches a ply further. Measured at
-radius 4 under the earlier 11-contact rule, *deep* beats *normal* 75% of the time and *easy*
-100%. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
+radius 4, *deep* beats *normal* 83% of the time. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
 
 ```sh
 npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule

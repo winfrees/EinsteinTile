@@ -2,24 +2,29 @@
 
 What the simulator says about making scoring easier and going first fair.
 
-**Status:** recommendation, waiting for Seth's choice. No rule has changed.
+**Status:** decided. Seth chose the recommendation on 2026-12-29, and it is now
+the default. "Today" below means the rules before that.
 
-## Recommendation
+## The rule chosen
 
 1. **A tile converts at 10 of its 14 contacts, not 11.**
 2. **If points and tiles held are both level, the player who went second wins.**
 
+Checked afterwards on new seeds, 600 normal and 240 deep games per rule:
+
 | | Target | Normal v normal | Deep v deep |
 | --- | --- | --- | --- |
-| First player's share of wins, today | 45–55% | 63% ± 3 | 74% ± 5 |
-| First player's share of wins, recommended | 45–55% | **49% ± 2** | **53% ± 4** |
-| Games with a conversion, today | 90% | 98% | 53% |
-| Games with a conversion, recommended | 90% | **100%** | **79%** |
-| Conversions per game, today → recommended | | 2.2 → 4.1 | 0.7 → 1.3 |
+| First player's share of wins, before | 45–55% | 60% ± 2 | 80% ± 3 |
+| First player's share of wins, now | 45–55% | **47% ± 2** | **53% ± 3** |
+| Games with a conversion, before | 90% | 96% | 48% |
+| Games with a conversion, now | 90% | **100%** | **76%** |
+| Conversions per game, before → now | | 2.2 → 4.0 | 0.6 → 1.2 |
 
 Two cautions. Deep still misses the 90% conversion target, because it defends
-well enough to prevent them. And 53% ± 4 for deep is inside the target but not
+well enough to prevent them. And 53% ± 3 for deep is inside the target but not
 proof of it: the true figure could be a little above 55%.
+
+Deep still beats normal under the new rule: 50 of 60 games.
 
 ## Why the first player wins today
 
@@ -83,7 +88,7 @@ Radius 4, soft capture, 27 right and 4 left tiles each, and the same seeds for
 every rule in a batch. The figure after ± is one standard error. All games in
 every row were distinct. Tiebreaks were applied to finished games, since they do
 not affect how the computer plays. The best of many options tends to look a
-little better than it is, so the chosen rule should be checked on new seeds.
+little better than it is, so the chosen rule was checked again on new seeds.
 
 The simulator's old random numbers sampled openings unevenly in small batches:
 60 games of today's rule gave the first player 72% from one starting seed and 49%
@@ -93,6 +98,8 @@ gives slightly different figures.
 
 ```sh
 npm run build
+node build/tools/scoring-options.js --set chosen --games 600 --seed 1000000
+node build/tools/scoring-options.js --set chosen --games 240 --seed 2000000 --level search
 node build/tools/scoring-options.js --set first --games 400
 node build/tools/scoring-options.js --set contacts --games 200 --level search
 node build/tools/scoring-options.js --set scoring --games 100 --level search
