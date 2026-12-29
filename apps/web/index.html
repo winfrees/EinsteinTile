@@ -91,6 +91,7 @@
 
           <h2>Close to converting</h2>
           <ul id="threats" class="threats"></ul>
+          <p id="outline-legend" class="note"></p>
 
           <p class="legal">Legal placements available: <span id="legal">—</span></p>
         </div>
@@ -156,23 +157,15 @@
             </tbody>
           </table>
 
+          <p id="standing" class="standing"></p>
+
+          <h2>How scoring works</h2>
+          <ul id="scoring-help" class="scoring-help"></ul>
           <p>
-            <strong>Objective:</strong> take enough of an opponent tile's
-            perimeter and it <em>converts</em> — it changes to your colour and
-            stays on the board, so every capture is a two-tile swing. Converting
-            can cascade: a turned tile counts towards its neighbours.
-            Each conversion also lifts your final total by a percentage, so
-            turning tiles compounds.
-          </p>
-          <p>
-            Under <em>soft</em> capture you need three quarters of a tile's
-            perimeter. Only your edges count towards it — the defender's own
-            tiles, empty space and the board wall all count against you, so
-            reinforcing your own threatened tile always helps and can never
-            hand it over. Under <em>strict</em> every neighbour must be yours,
-            which measured self-play shows almost never happens: 91% of tiles
-            end up touching a friendly tile, and that alone makes them
-            permanently safe.
+            Only the attacker's contacts count towards a conversion. Your own
+            tiles, empty space and the board wall all protect a tile, so
+            reinforcing it always helps. A converted tile stays on the board in
+            its new colour and can set off more conversions around it.
           </p>
         </div>
 
@@ -197,7 +190,7 @@
             <label>Games<input id="sim-games" type="number" required min="1" max="500" value="20" /></label>
             <label>Seed<input id="sim-seed" type="number" required value="1" /></label>
             <label>Radius<input id="sim-radius" type="number" required min="1" max="6" value="4" /></label>
-            <label>Share<input id="sim-share" type="number" required step="0.05" min="0.1" max="1" value="0.75" /></label>
+            <label>Share<input id="sim-share" type="number" required step="0.05" min="0.1" max="1" value="0.7" /></label>
             <label>Rule<select id="sim-rule">
               <option value="soft" selected>soft</option>
               <option value="strict">strict</option>

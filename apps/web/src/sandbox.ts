@@ -67,7 +67,7 @@ function readSetup(): SimSetup {
     config: {
       boardRadius: Math.round(num("sim-radius", 4)),
       captureRule: value("sim-rule", "soft") as "strict" | "soft",
-      captureShare: num("sim-share", 0.75),
+      captureShare: num("sim-share", DEFAULT_CONFIG.captureShare),
       captureMode: value("sim-mode", "convert") as "convert" | "remove",
       conversionBonus: num("sim-bonus", 0.05),
       inventory: {

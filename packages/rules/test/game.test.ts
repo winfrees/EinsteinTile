@@ -224,6 +224,8 @@ test("settings that cannot give a game are refused by name", () => {
     [{ conversionBonus: Infinity }, /conversion bonus/],
     [{ captureRule: "firm" as "soft" }, /capture rule/],
     [{ captureMode: "eat" as "convert" }, /capture mode/],
+    [{ tileValue: -1 }, /points per tile held/],
+    [{ levelGame: "first" as "second" }, /level game/],
   ];
   for (const [config, name] of bad) {
     assert.throws(() => createGame(config), { name: "RangeError", message: name });

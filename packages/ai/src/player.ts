@@ -93,7 +93,13 @@ export function chooseMove(state: GameState, options: AiOptions = {}): Move | nu
 
   // Rank every legal move by the position it leaves behind. Both greedy and
   // search need this, and search reuses the resulting states as its children.
-  const ranked = moves
+  //
+  // Search shuffles first. The sort is stable, so without this the many equal
+  // openings always kept generator order, the same ten survived the cut, and
+  // deep against deep replayed one identical game whatever the seed. Shuffling
+  // only reorders moves the evaluation cannot tell apart, so it costs no
+  // strength. Greedy breaks its own ties below.
+  const ranked = (level === "search" ? shuffled(moves, random) : moves)
     .map((move) => ({ move, ...scoreAfter(state, move, me, weights) }))
     .sort((a, b) => b.score - a.score);
 
@@ -136,6 +142,16 @@ export function chooseMove(state: GameState, options: AiOptions = {}): Move | nu
   }
 
   return best.move;
+}
+
+/** A shuffled copy (Fisher-Yates), driven by the injected randomness. */
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 /** Break ties randomly so repeated games do not follow identical lines. */

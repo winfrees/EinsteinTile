@@ -581,7 +581,7 @@ html { scroll-behavior: smooth; }
       <ul class="masthead-facts">
         <li>27 right · 4 left</li>
         <li>12 orientations</li>
-        <li>capture at 75%</li>
+        <li>capture at 10 of 14 contacts</li>
         <li>board radius 4</li>
       </ul>
     </div>
@@ -983,8 +983,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       <h3>Soft capture — the default</h3>
       <p>
         An opponent's tile falls to you when you hold
-        <strong>three quarters of its slots</strong>. Only <em>your</em> edges
-        count towards that fraction: the defender's own tiles, empty space and
+        <strong>10 of its 14 slots</strong>. Only <em>your</em> edges
+        count towards that number: the defender's own tiles, empty space and
         the board wall all count against you.
       </p>
 
@@ -1019,74 +1019,66 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           <div class="boards">
             <div class="board-fig">
               <span class="step">Before · <b>Teal to place</b></span>
-              <svg viewBox="-11.36 -12.66 22.72 22.72" role="img"
-                   aria-label="The position before the move. Teal holds 7 of the 14 perimeter slots of Amber's tile 5, and 10 of 14 around tile 7 — both short of the three quarters needed.">
+              <svg viewBox="-8.90 -9.78 21.30 21.30" role="img"
+                   aria-label="The position before the move. Teal holds 6 of the 14 perimeter slots of Amber's tile 5, and 9 of 14 around tile 7 — both short of the 10 needed.">
                 <path d="M-10.00 3.46L-11.00 5.20L-10.00 6.93L-8.00 6.93L-7.00 8.66L-5.00 8.66L-4.00 10.39L-2.00 10.39L-1.00 12.12L1.00 12.12L2.00 10.39L4.00 10.39L5.00 8.66L7.00 8.66L8.00 6.93L10.00 6.93L11.00 5.20L10.00 3.46L11.00 1.73L10.00 0.00L11.00 -1.73L10.00 -3.46L11.00 -5.20L10.00 -6.93L8.00 -6.93L7.00 -8.66L5.00 -8.66L4.00 -10.39L2.00 -10.39L1.00 -12.12L-1.00 -12.12L-2.00 -10.39L-4.00 -10.39L-5.00 -8.66L-7.00 -8.66L-8.00 -6.93L-10.00 -6.93L-11.00 -5.20L-10.00 -3.46L-11.00 -1.73L-10.00 0.00L-11.00 1.73Z" class="board-bg"/>
-                <path d="M-6.00 -6.93L-7.50 -6.06L-7.00 -5.20L-6.00 -5.20L-6.00 -3.46L-4.50 -2.60L-4.00 -3.46L-3.00 -3.46L-3.00 -5.20L-1.50 -6.06L-2.00 -6.93L-4.00 -6.93L-4.50 -6.06Z" class="tile-a"/>
-                <path d="M0.00 -6.93L-1.50 -7.79L-2.00 -6.93L-1.00 -5.20L0.00 -5.20L0.00 -3.46L1.50 -2.60L2.00 -3.46L1.50 -4.33L3.00 -5.20L3.00 -6.93L2.00 -6.93L1.50 -7.79Z" class="tile-b"/>
-                <path d="M-3.00 -8.66L-4.50 -7.79L-4.00 -6.93L-2.00 -6.93L-1.50 -7.79L0.00 -6.93L1.50 -7.79L1.00 -8.66L0.00 -8.66L0.00 -10.39L-1.50 -11.26L-2.00 -10.39L-3.00 -10.39Z" class="tile-a"/>
-                <path d="M3.00 -8.66L1.50 -9.53L1.00 -8.66L2.00 -6.93L3.00 -6.93L3.00 -5.20L4.50 -4.33L5.00 -5.20L4.50 -6.06L6.00 -6.93L6.00 -8.66L5.00 -8.66L4.50 -9.53Z" class="tile-b"/>
-                <path d="M0.00 0.00L0.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L4.50 -0.87L3.00 -1.73L3.00 -3.46L2.00 -3.46L1.00 -1.73L1.50 -0.87Z" class="tile-a"/>
-                <path d="M-3.00 -1.73L-3.00 0.00L-2.00 0.00L-1.50 -0.87L0.00 0.00L1.50 -0.87L1.00 -1.73L1.50 -2.60L0.00 -3.46L0.00 -5.20L-1.00 -5.20L-2.00 -3.46L-1.50 -2.60Z" class="tile-b"/>
-                <path d="M-3.00 1.73L-4.50 2.60L-4.00 3.46L-2.00 3.46L-1.50 2.60L0.00 3.46L1.50 2.60L1.00 1.73L0.00 1.73L0.00 0.00L-1.50 -0.87L-2.00 0.00L-3.00 0.00Z" class="tile-a"/>
-                <path d="M-6.00 0.00L-7.50 -0.87L-8.00 0.00L-7.00 1.73L-6.00 1.73L-6.00 3.46L-4.50 4.33L-4.00 3.46L-4.50 2.60L-3.00 1.73L-3.00 0.00L-4.00 0.00L-4.50 -0.87Z" class="tile-b"/>
-                <path d="M-9.00 -1.73L-9.00 0.00L-8.00 0.00L-7.50 -0.87L-6.00 0.00L-4.50 -0.87L-5.00 -1.73L-4.50 -2.60L-6.00 -3.46L-6.00 -5.20L-7.00 -5.20L-8.00 -3.46L-7.50 -2.60Z" class="tile-a"/>
-                <path d="M0.00 3.46L-1.50 2.60L-2.00 3.46L-1.00 5.20L0.00 5.20L0.00 6.93L1.50 7.79L2.00 6.93L1.50 6.06L3.00 5.20L3.00 3.46L2.00 3.46L1.50 2.60Z" class="tile-b"/>
-                <path d="M-9.00 5.20L-9.00 6.93L-8.00 6.93L-7.50 6.06L-6.00 6.93L-4.50 6.06L-5.00 5.20L-4.50 4.33L-6.00 3.46L-6.00 1.73L-7.00 1.73L-8.00 3.46L-7.50 4.33Z" class="tile-a"/>
-                <path d="M3.00 1.73L1.50 0.87L1.00 1.73L2.00 3.46L3.00 3.46L3.00 5.20L4.50 6.06L5.00 5.20L4.50 4.33L6.00 3.46L6.00 1.73L5.00 1.73L4.50 0.87Z" class="tile-b"/>
-                <path d="M5.00 5.20L4.50 6.06L6.00 6.93L6.00 8.66L7.00 8.66L8.00 6.93L7.50 6.06L9.00 5.20L9.00 3.46L8.00 3.46L7.50 4.33L6.00 3.46L4.50 4.33Z" class="tile-a"/>
-                <path d="M0.00 0.00L0.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L4.50 -0.87L3.00 -1.73L3.00 -3.46L2.00 -3.46L1.00 -1.73L1.50 -0.87Z" class="tile-mark"/>
-                <path d="M-3.00 1.73L-4.50 2.60L-4.00 3.46L-2.00 3.46L-1.50 2.60L0.00 3.46L1.50 2.60L1.00 1.73L0.00 1.73L0.00 0.00L-1.50 -0.87L-2.00 0.00L-3.00 0.00Z" class="tile-mark"/>
-                <text x="-4.50" y="-5.20" class="tile-id" style="font-size:0.87px">1</text>
-                <text x="0.75" y="-5.63" class="tile-id" style="font-size:0.87px">2</text>
-                <text x="-1.50" y="-8.66" class="tile-id" style="font-size:0.87px">3</text>
-                <text x="3.75" y="-7.36" class="tile-id" style="font-size:0.87px">4</text>
-                <text x="2.25" y="-0.43" class="tile-id" style="font-size:0.87px">5</text>
-                <text x="-0.75" y="-2.17" class="tile-id" style="font-size:0.87px">6</text>
-                <text x="-1.50" y="1.73" class="tile-id" style="font-size:0.87px">7</text>
-                <text x="-5.25" y="1.30" class="tile-id" style="font-size:0.87px">8</text>
-                <text x="-6.75" y="-2.17" class="tile-id" style="font-size:0.87px">9</text>
-                <text x="0.75" y="4.76" class="tile-id" style="font-size:0.87px">10</text>
-                <text x="-6.75" y="4.76" class="tile-id" style="font-size:0.87px">11</text>
-                <text x="3.75" y="3.03" class="tile-id" style="font-size:0.87px">12</text>
-                <text x="6.75" y="5.63" class="tile-id" style="font-size:0.87px">13</text>
+                <path d="M-7.00 1.73L-7.50 2.60L-6.00 3.46L-6.00 5.20L-5.00 5.20L-4.00 3.46L-4.50 2.60L-3.00 1.73L-3.00 0.00L-4.00 0.00L-4.50 0.87L-6.00 0.00L-7.50 0.87Z" class="tile-a"/>
+                <path d="M-3.00 5.20L-4.50 4.33L-5.00 5.20L-4.00 6.93L-3.00 6.93L-3.00 8.66L-1.50 9.53L-1.00 8.66L-1.50 7.79L0.00 6.93L0.00 5.20L-1.00 5.20L-1.50 4.33Z" class="tile-b"/>
+                <path d="M0.00 6.93L-1.50 7.79L-1.00 8.66L1.00 8.66L1.50 7.79L3.00 8.66L4.50 7.79L4.00 6.93L3.00 6.93L3.00 5.20L1.50 4.33L1.00 5.20L0.00 5.20Z" class="tile-a"/>
+                <path d="M0.00 3.46L-1.50 4.33L-1.00 5.20L1.00 5.20L1.50 4.33L3.00 5.20L4.50 4.33L4.00 3.46L3.00 3.46L3.00 1.73L1.50 0.87L1.00 1.73L0.00 1.73Z" class="tile-b"/>
+                <path d="M0.00 0.00L-1.50 0.87L-1.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L3.00 0.00L3.00 -1.73L1.50 -2.60L1.00 -1.73L0.00 -1.73Z" class="tile-a"/>
+                <path d="M3.00 5.20L3.00 6.93L4.00 6.93L4.50 7.79L6.00 6.93L7.50 7.79L8.00 6.93L7.00 5.20L6.00 5.20L6.00 3.46L4.50 2.60L4.00 3.46L4.50 4.33Z" class="tile-b"/>
+                <path d="M3.00 1.73L3.00 3.46L4.00 3.46L4.50 2.60L6.00 3.46L7.50 2.60L7.00 1.73L7.50 0.87L6.00 0.00L6.00 -1.73L5.00 -1.73L4.00 0.00L4.50 0.87Z" class="tile-a"/>
+                <path d="M6.00 -3.46L4.50 -2.60L5.00 -1.73L6.00 -1.73L6.00 0.00L7.50 0.87L8.00 0.00L9.00 0.00L9.00 -1.73L10.50 -2.60L10.00 -3.46L8.00 -3.46L7.50 -2.60Z" class="tile-b"/>
+                <path d="M6.00 3.46L6.00 5.20L7.00 5.20L7.50 6.06L9.00 5.20L10.50 6.06L11.00 5.20L10.00 3.46L9.00 3.46L9.00 1.73L7.50 0.87L7.00 1.73L7.50 2.60Z" class="tile-a"/>
+                <path d="M2.00 -3.46L1.50 -2.60L3.00 -1.73L3.00 0.00L4.00 0.00L5.00 -1.73L4.50 -2.60L6.00 -3.46L6.00 -5.20L5.00 -5.20L4.50 -4.33L3.00 -5.20L1.50 -4.33Z" class="tile-b"/>
+                <path d="M0.00 -6.93L-1.50 -7.79L-2.00 -6.93L-1.00 -5.20L0.00 -5.20L0.00 -3.46L1.50 -2.60L2.00 -3.46L1.50 -4.33L3.00 -5.20L3.00 -6.93L2.00 -6.93L1.50 -7.79Z" class="tile-a"/>
+                <path d="M0.00 0.00L-1.50 0.87L-1.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L3.00 0.00L3.00 -1.73L1.50 -2.60L1.00 -1.73L0.00 -1.73Z" class="tile-mark"/>
+                <path d="M3.00 1.73L3.00 3.46L4.00 3.46L4.50 2.60L6.00 3.46L7.50 2.60L7.00 1.73L7.50 0.87L6.00 0.00L6.00 -1.73L5.00 -1.73L4.00 0.00L4.50 0.87Z" class="tile-mark"/>
+                <text x="-5.25" y="2.17" class="tile-id" style="font-size:0.82px">1</text>
+                <text x="-2.25" y="6.50" class="tile-id" style="font-size:0.82px">2</text>
+                <text x="1.50" y="6.93" class="tile-id" style="font-size:0.82px">3</text>
+                <text x="1.50" y="3.46" class="tile-id" style="font-size:0.82px">4</text>
+                <text x="1.50" y="0.00" class="tile-id" style="font-size:0.82px">5</text>
+                <text x="5.25" y="5.63" class="tile-id" style="font-size:0.82px">6</text>
+                <text x="5.25" y="1.30" class="tile-id" style="font-size:0.82px">7</text>
+                <text x="7.50" y="-1.73" class="tile-id" style="font-size:0.82px">8</text>
+                <text x="8.25" y="3.90" class="tile-id" style="font-size:0.82px">9</text>
+                <text x="3.75" y="-3.03" class="tile-id" style="font-size:0.82px">10</text>
+                <text x="0.75" y="-5.63" class="tile-id" style="font-size:0.82px">11</text>
               </svg>
             </div>
             <div class="board-fig">
               <span class="step">After · <b>one move, two conversions</b></span>
-              <svg viewBox="-11.36 -12.66 22.72 22.72" role="img"
-                   aria-label="The position after the move. Teal's new left-handed tile 14 has converted Amber's tiles 5 and 7, both now teal.">
+              <svg viewBox="-8.90 -9.78 21.30 21.30" role="img"
+                   aria-label="The position after the move. Teal's new left-handed tile 12 has converted Amber's tiles 5 and 7, both now teal.">
                 <path d="M-10.00 3.46L-11.00 5.20L-10.00 6.93L-8.00 6.93L-7.00 8.66L-5.00 8.66L-4.00 10.39L-2.00 10.39L-1.00 12.12L1.00 12.12L2.00 10.39L4.00 10.39L5.00 8.66L7.00 8.66L8.00 6.93L10.00 6.93L11.00 5.20L10.00 3.46L11.00 1.73L10.00 0.00L11.00 -1.73L10.00 -3.46L11.00 -5.20L10.00 -6.93L8.00 -6.93L7.00 -8.66L5.00 -8.66L4.00 -10.39L2.00 -10.39L1.00 -12.12L-1.00 -12.12L-2.00 -10.39L-4.00 -10.39L-5.00 -8.66L-7.00 -8.66L-8.00 -6.93L-10.00 -6.93L-11.00 -5.20L-10.00 -3.46L-11.00 -1.73L-10.00 0.00L-11.00 1.73Z" class="board-bg"/>
-                <path d="M-6.00 -6.93L-7.50 -6.06L-7.00 -5.20L-6.00 -5.20L-6.00 -3.46L-4.50 -2.60L-4.00 -3.46L-3.00 -3.46L-3.00 -5.20L-1.50 -6.06L-2.00 -6.93L-4.00 -6.93L-4.50 -6.06Z" class="tile-a"/>
-                <path d="M0.00 -6.93L-1.50 -7.79L-2.00 -6.93L-1.00 -5.20L0.00 -5.20L0.00 -3.46L1.50 -2.60L2.00 -3.46L1.50 -4.33L3.00 -5.20L3.00 -6.93L2.00 -6.93L1.50 -7.79Z" class="tile-b"/>
-                <path d="M-3.00 -8.66L-4.50 -7.79L-4.00 -6.93L-2.00 -6.93L-1.50 -7.79L0.00 -6.93L1.50 -7.79L1.00 -8.66L0.00 -8.66L0.00 -10.39L-1.50 -11.26L-2.00 -10.39L-3.00 -10.39Z" class="tile-a"/>
-                <path d="M3.00 -8.66L1.50 -9.53L1.00 -8.66L2.00 -6.93L3.00 -6.93L3.00 -5.20L4.50 -4.33L5.00 -5.20L4.50 -6.06L6.00 -6.93L6.00 -8.66L5.00 -8.66L4.50 -9.53Z" class="tile-b"/>
-                <path d="M0.00 0.00L0.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L4.50 -0.87L3.00 -1.73L3.00 -3.46L2.00 -3.46L1.00 -1.73L1.50 -0.87Z" class="tile-b"/>
-                <path d="M-3.00 -1.73L-3.00 0.00L-2.00 0.00L-1.50 -0.87L0.00 0.00L1.50 -0.87L1.00 -1.73L1.50 -2.60L0.00 -3.46L0.00 -5.20L-1.00 -5.20L-2.00 -3.46L-1.50 -2.60Z" class="tile-b"/>
-                <path d="M-3.00 1.73L-4.50 2.60L-4.00 3.46L-2.00 3.46L-1.50 2.60L0.00 3.46L1.50 2.60L1.00 1.73L0.00 1.73L0.00 0.00L-1.50 -0.87L-2.00 0.00L-3.00 0.00Z" class="tile-b"/>
-                <path d="M-6.00 0.00L-7.50 -0.87L-8.00 0.00L-7.00 1.73L-6.00 1.73L-6.00 3.46L-4.50 4.33L-4.00 3.46L-4.50 2.60L-3.00 1.73L-3.00 0.00L-4.00 0.00L-4.50 -0.87Z" class="tile-b"/>
-                <path d="M-9.00 -1.73L-9.00 0.00L-8.00 0.00L-7.50 -0.87L-6.00 0.00L-4.50 -0.87L-5.00 -1.73L-4.50 -2.60L-6.00 -3.46L-6.00 -5.20L-7.00 -5.20L-8.00 -3.46L-7.50 -2.60Z" class="tile-a"/>
-                <path d="M0.00 3.46L-1.50 2.60L-2.00 3.46L-1.00 5.20L0.00 5.20L0.00 6.93L1.50 7.79L2.00 6.93L1.50 6.06L3.00 5.20L3.00 3.46L2.00 3.46L1.50 2.60Z" class="tile-b"/>
-                <path d="M-9.00 5.20L-9.00 6.93L-8.00 6.93L-7.50 6.06L-6.00 6.93L-4.50 6.06L-5.00 5.20L-4.50 4.33L-6.00 3.46L-6.00 1.73L-7.00 1.73L-8.00 3.46L-7.50 4.33Z" class="tile-a"/>
-                <path d="M3.00 1.73L1.50 0.87L1.00 1.73L2.00 3.46L3.00 3.46L3.00 5.20L4.50 6.06L5.00 5.20L4.50 4.33L6.00 3.46L6.00 1.73L5.00 1.73L4.50 0.87Z" class="tile-b"/>
-                <path d="M5.00 5.20L4.50 6.06L6.00 6.93L6.00 8.66L7.00 8.66L8.00 6.93L7.50 6.06L9.00 5.20L9.00 3.46L8.00 3.46L7.50 4.33L6.00 3.46L4.50 4.33Z" class="tile-a"/>
-                <path d="M4.50 -2.60L4.00 -3.46L3.00 -3.46L3.00 -1.73L4.50 -0.87L4.00 0.00L5.00 1.73L6.00 1.73L6.00 0.00L7.50 -0.87L7.00 -1.73L7.50 -2.60L6.00 -3.46Z" class="tile-b refl"/>
-                <path d="M0.00 0.00L0.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L4.50 -0.87L3.00 -1.73L3.00 -3.46L2.00 -3.46L1.00 -1.73L1.50 -0.87Z" class="tile-mark"/>
-                <path d="M-3.00 1.73L-4.50 2.60L-4.00 3.46L-2.00 3.46L-1.50 2.60L0.00 3.46L1.50 2.60L1.00 1.73L0.00 1.73L0.00 0.00L-1.50 -0.87L-2.00 0.00L-3.00 0.00Z" class="tile-mark"/>
-                <text x="-4.50" y="-5.20" class="tile-id" style="font-size:0.87px">1</text>
-                <text x="0.75" y="-5.63" class="tile-id" style="font-size:0.87px">2</text>
-                <text x="-1.50" y="-8.66" class="tile-id" style="font-size:0.87px">3</text>
-                <text x="3.75" y="-7.36" class="tile-id" style="font-size:0.87px">4</text>
-                <text x="2.25" y="-0.43" class="tile-id" style="font-size:0.87px">5</text>
-                <text x="-0.75" y="-2.17" class="tile-id" style="font-size:0.87px">6</text>
-                <text x="-1.50" y="1.73" class="tile-id" style="font-size:0.87px">7</text>
-                <text x="-5.25" y="1.30" class="tile-id" style="font-size:0.87px">8</text>
-                <text x="-6.75" y="-2.17" class="tile-id" style="font-size:0.87px">9</text>
-                <text x="0.75" y="4.76" class="tile-id" style="font-size:0.87px">10</text>
-                <text x="-6.75" y="4.76" class="tile-id" style="font-size:0.87px">11</text>
-                <text x="3.75" y="3.03" class="tile-id" style="font-size:0.87px">12</text>
-                <text x="6.75" y="5.63" class="tile-id" style="font-size:0.87px">13</text>
-                <text x="5.25" y="-1.30" class="tile-id" style="font-size:0.87px">14</text>
+                <path d="M-7.00 1.73L-7.50 2.60L-6.00 3.46L-6.00 5.20L-5.00 5.20L-4.00 3.46L-4.50 2.60L-3.00 1.73L-3.00 0.00L-4.00 0.00L-4.50 0.87L-6.00 0.00L-7.50 0.87Z" class="tile-a"/>
+                <path d="M-3.00 5.20L-4.50 4.33L-5.00 5.20L-4.00 6.93L-3.00 6.93L-3.00 8.66L-1.50 9.53L-1.00 8.66L-1.50 7.79L0.00 6.93L0.00 5.20L-1.00 5.20L-1.50 4.33Z" class="tile-b"/>
+                <path d="M0.00 6.93L-1.50 7.79L-1.00 8.66L1.00 8.66L1.50 7.79L3.00 8.66L4.50 7.79L4.00 6.93L3.00 6.93L3.00 5.20L1.50 4.33L1.00 5.20L0.00 5.20Z" class="tile-a"/>
+                <path d="M0.00 3.46L-1.50 4.33L-1.00 5.20L1.00 5.20L1.50 4.33L3.00 5.20L4.50 4.33L4.00 3.46L3.00 3.46L3.00 1.73L1.50 0.87L1.00 1.73L0.00 1.73Z" class="tile-b"/>
+                <path d="M0.00 0.00L-1.50 0.87L-1.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L3.00 0.00L3.00 -1.73L1.50 -2.60L1.00 -1.73L0.00 -1.73Z" class="tile-b"/>
+                <path d="M3.00 5.20L3.00 6.93L4.00 6.93L4.50 7.79L6.00 6.93L7.50 7.79L8.00 6.93L7.00 5.20L6.00 5.20L6.00 3.46L4.50 2.60L4.00 3.46L4.50 4.33Z" class="tile-b"/>
+                <path d="M3.00 1.73L3.00 3.46L4.00 3.46L4.50 2.60L6.00 3.46L7.50 2.60L7.00 1.73L7.50 0.87L6.00 0.00L6.00 -1.73L5.00 -1.73L4.00 0.00L4.50 0.87Z" class="tile-b"/>
+                <path d="M6.00 -3.46L4.50 -2.60L5.00 -1.73L6.00 -1.73L6.00 0.00L7.50 0.87L8.00 0.00L9.00 0.00L9.00 -1.73L10.50 -2.60L10.00 -3.46L8.00 -3.46L7.50 -2.60Z" class="tile-b"/>
+                <path d="M6.00 3.46L6.00 5.20L7.00 5.20L7.50 6.06L9.00 5.20L10.50 6.06L11.00 5.20L10.00 3.46L9.00 3.46L9.00 1.73L7.50 0.87L7.00 1.73L7.50 2.60Z" class="tile-a"/>
+                <path d="M2.00 -3.46L1.50 -2.60L3.00 -1.73L3.00 0.00L4.00 0.00L5.00 -1.73L4.50 -2.60L6.00 -3.46L6.00 -5.20L5.00 -5.20L4.50 -4.33L3.00 -5.20L1.50 -4.33Z" class="tile-b"/>
+                <path d="M0.00 -6.93L-1.50 -7.79L-2.00 -6.93L-1.00 -5.20L0.00 -5.20L0.00 -3.46L1.50 -2.60L2.00 -3.46L1.50 -4.33L3.00 -5.20L3.00 -6.93L2.00 -6.93L1.50 -7.79Z" class="tile-a"/>
+                <path d="M-4.00 -3.46L-4.50 -2.60L-3.00 -1.73L-3.00 0.00L-2.00 0.00L-1.50 0.87L0.00 0.00L0.00 -1.73L1.00 -1.73L1.50 -2.60L0.00 -3.46L-1.50 -2.60L-2.00 -3.46Z" class="tile-b refl"/>
+                <path d="M0.00 0.00L-1.50 0.87L-1.00 1.73L1.00 1.73L1.50 0.87L3.00 1.73L4.50 0.87L4.00 0.00L3.00 0.00L3.00 -1.73L1.50 -2.60L1.00 -1.73L0.00 -1.73Z" class="tile-mark"/>
+                <path d="M3.00 1.73L3.00 3.46L4.00 3.46L4.50 2.60L6.00 3.46L7.50 2.60L7.00 1.73L7.50 0.87L6.00 0.00L6.00 -1.73L5.00 -1.73L4.00 0.00L4.50 0.87Z" class="tile-mark"/>
+                <text x="-5.25" y="2.17" class="tile-id" style="font-size:0.82px">1</text>
+                <text x="-2.25" y="6.50" class="tile-id" style="font-size:0.82px">2</text>
+                <text x="1.50" y="6.93" class="tile-id" style="font-size:0.82px">3</text>
+                <text x="1.50" y="3.46" class="tile-id" style="font-size:0.82px">4</text>
+                <text x="1.50" y="0.00" class="tile-id" style="font-size:0.82px">5</text>
+                <text x="5.25" y="5.63" class="tile-id" style="font-size:0.82px">6</text>
+                <text x="5.25" y="1.30" class="tile-id" style="font-size:0.82px">7</text>
+                <text x="7.50" y="-1.73" class="tile-id" style="font-size:0.82px">8</text>
+                <text x="8.25" y="3.90" class="tile-id" style="font-size:0.82px">9</text>
+                <text x="3.75" y="-3.03" class="tile-id" style="font-size:0.82px">10</text>
+                <text x="0.75" y="-5.63" class="tile-id" style="font-size:0.82px">11</text>
+                <text x="-1.50" y="-1.73" class="tile-id" style="font-size:0.82px">12</text>
               </svg>
             </div>
           </div>
@@ -1098,13 +1090,13 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
           </div>
         </div>
         <figcaption>
-          <b>A cascade, from a real game.</b> Teal places tile&nbsp;14 —
+          <b>A cascade, from a real game.</b> Teal places tile&nbsp;12 —
           a left-handed one. That alone takes Amber's tile&nbsp;5 from
-          7 of its 14 slots to 11 of
-          14, past the three-quarter line, so it turns teal. Now
+          6 of its 14 slots to 10 of
+          14, reaching the 10 needed, so it turns teal. Now
           teal, tile&nbsp;5 pushes tile&nbsp;7 — stuck at
-          10 of 14 through the placement itself — over
-          the line in turn. Two tiles for one placement, and a four-tile swing on
+          9 of 14 through the placement itself — to
+          10 in turn. Two tiles for one placement, and a four-tile swing on
           the board.
         </figcaption>
       </figure>
@@ -1123,26 +1115,28 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
       <h3>Where the threshold came from</h3>
       <p>
-        Captures per game as the share changes, normal against normal on the
-        large board, 100 games each.
+        Ten was chosen by comparing rules in the simulator, with normal playing
+        normal over 400 games each. It makes conversions common and leaves the
+        two seats close to even.
       </p>
 
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th class="num">captureShare</th><th class="num">Captures / game</th><th>Result</th></tr>
+            <tr><th class="num">Slots needed</th><th class="num">Conversions / game</th><th>Result</th></tr>
           </thead>
           <tbody>
-            <tr><td class="num">0.55</td><td class="num">7.0</td><td class="dim">tiles change hands often</td></tr>
-            <tr class="pick"><td class="num">0.75</td><td class="num">2.2</td><td>rare, weighty, and worth playing towards</td></tr>
-            <tr><td class="num">0.90</td><td class="num">0.5</td><td class="dim">most games have no capture at all</td></tr>
+            <tr><td class="num">9</td><td class="num">5.6</td><td class="dim">the second player wins too often</td></tr>
+            <tr class="pick"><td class="num">10</td><td class="num">4.1</td><td>close to even</td></tr>
+            <tr><td class="num">11</td><td class="num">2.2</td><td class="dim">the rule before; the first player wins too often</td></tr>
           </tbody>
         </table>
       </div>
 
       <p>
-        You can move it yourself with <code>?share=0.7</code> in the URL, or from
-        the Sandbox's <em>Share</em> field.
+        You can try another with <code>?share=0.75</code> in the URL, or test it in
+        the Sandbox's <em>Share</em> field. The share is a fraction of the 14
+        slots, rounded up: 0.7 means 10.
       </p>
     </section>
 
@@ -1173,14 +1167,16 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
         The game ends on two consecutive passes, or when nobody can move. The
         higher <strong>final score</strong> wins. Equal scores are broken by
         <strong>tiles held</strong> — a real measure under conversion, since
-        taking a tile moves it from one column to the other. Equal on both is a
-        draw.
+        taking a tile moves it from one column to the other. If those are
+        equal too, <strong>the player who went second wins</strong>. Going first
+        often means placing one more tile, and this makes up for it.
       </p>
 
       <div class="aside">
         <span class="label">Worth knowing</span>
         <p>
-          A game with no captures at all is decided purely on tiles held, which
+          The screen says what is deciding the game, during play and with the
+          result. A game with no captures at all is decided purely on tiles held, which
           usually means on who got more tiles down before the board filled. On a
           small board that is a common way for a game to finish.
         </p>
@@ -1238,13 +1234,16 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       <p>
         Every placed tile carries its number, so a finished position can be read
         back and talked about. Hovering a tile reports its owner, its hand, and
-        how far along the way to capture it is.
+        how many of the contacts needed to convert it the opponent has.
+        <em>Contacts</em> is the on-screen word for slots; every tile has 14.
       </p>
 
       <h3>Tiles under pressure</h3>
       <p>
-        Outlined in warning red: thinly once an attacker holds 55% of the
-        perimeter, heavily at 85%.
+        Outlined in red. An outlined tile is close to changing sides, and shows
+        a count such as <em>9/10</em>: the opponent has 9 of the 10 contacts
+        needed. At the default share the outline is thin from 6 contacts and
+        thick from 9.
       </p>
 
       <h3>The orientation readout</h3>
@@ -1264,8 +1263,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
       <h3>Close to converting</h3>
       <p>
-        Lists the five tiles nearest to changing hands, at 50% or more, each with
-        its number and percentage. It counts only the attacker's edges, so a tile
+        Lists the five outlined tiles nearest to changing hands, each with
+        its number and its count of contacts. It counts only the attacker's edges, so a tile
         that merely happens to be ringed by its own side never appears there.
       </p>
 
@@ -1397,8 +1396,7 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       </div>
 
       <p>
-        Measured at radius 4 under soft capture, <strong>deep beats normal 75%
-        of the time and easy 100%</strong>. The <em>Speed</em> dropdown controls
+        Measured at radius 4, <strong>deep beats normal 83% of the time</strong> (60 games). The <em>Speed</em> dropdown controls
         how long the computer pauses before moving — instant, fast, normal,
         slow — purely for watchability.
       </p>
