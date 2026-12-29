@@ -87,6 +87,9 @@ main {
 .tile.reflected.p0 { fill: var(--p0-soft); stroke: var(--p0); stroke-width: 2.4; }
 .tile.reflected.p1 { fill: url(#teal-stripes-left); stroke: var(--p1); stroke-width: 2.4; }
 
+/* A plain rim keeps the number clear of the stripes. */
+.tile-label.p1 { fill-opacity: 1; stroke: var(--p1); stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
+
 /* Tile numbers: legible on both fills without stealing attention, and never
    intercepting the pointer — the cursor tile has to stay reachable. */
 .tile-label {

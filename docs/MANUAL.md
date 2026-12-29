@@ -271,6 +271,9 @@ your colour; when no legal position is within reach it floats free in grey. What
 you see is what gets placed — clicking places the previewed tile, so there is
 never a mismatch between preview and result.
 
+**Whose tile.** Amber tiles are plain and Teal tiles are striped, so telling
+them apart does not depend on colour. Left-handed tiles are paler.
+
 **Tile numbers.** Every placed tile carries its number, so the final position
 can be discussed and read back. Hovering a tile reports its owner, its hand,
 and how far along the way to capture it is.
