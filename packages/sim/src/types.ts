@@ -57,6 +57,8 @@ export interface GameRecord {
   /** True when the game stopped because it hit the turn cap. */
   capped: boolean;
   durationMs: number;
+  /** The placements in order. Two games with the same line are the same game. */
+  line: string;
   moves?: MoveSample[];
 }
 

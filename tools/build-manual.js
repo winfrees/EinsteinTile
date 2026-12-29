@@ -7,8 +7,8 @@
  *
  *   - the masthead patch is a genuine packing produced by the solver;
  *   - the twelve orientation outlines come from HAT_ORIENTATIONS;
- *   - the cascade figure is a real position from a real game, replayed from a
- *     seed, together with the perimeter counts quoted in its caption.
+ *   - the cascade figure is a real position from a real game, replayed move by
+ *     move, together with the perimeter counts quoted in its caption.
  *
  * If the derivation, the packer or the capture rule changes, this regenerates
  * and the manual follows. Run after `npm run build`:
@@ -27,9 +27,8 @@ const { HAT, HAT_ORIENTATIONS } = await import(b("geometry/src/hat.js"));
 const { outline } = await import(b("geometry/src/polykite.js"));
 const { toCartesian, unpackPt } = await import(b("geometry/src/point.js"));
 const { pack, hexDiscCells } = await import(b("tiling/src/solver.js"));
-const { applyMove, boardCells, cloneGame, createGame, perimeterShare } =
+const { applyMove, boardCells, cloneGame, createGame, legalMoves, perimeterShare } =
   await import(b("rules/src/game.js"));
-const { chooseMove } = await import(b("ai/src/player.js"));
 
 // --- shared drawing ----------------------------------------------------------
 
@@ -170,9 +169,31 @@ function buildOrientations() {
 // --- the cascade -------------------------------------------------------------
 
 /**
- * Replays a fixed game to the move that converts two tiles at once, and returns
- * the position either side of it. The seed and the level schedule are the whole
- * specification: change the rules and this finds a different position, or none,
+ * A game the computer played, as [orientation, lowest cell] per placement. Its
+ * last move converts two tiles at once. The placements are recorded rather than
+ * chosen afresh, so the figure depends on the rules and not on how the opponent
+ * happens to play in this version.
+ */
+const CASCADE_GAME = [
+  [3, 535150619],
+  [5, 536559648],
+  [0, 535937059],
+  [5, 537346088],
+  [4, 537051131],
+  [4, 536264707],
+  [0, 535937011],
+  [5, 534986752],
+  [4, 534691843],
+  [5, 536559600],
+  [4, 534691811],
+  [5, 537346040],
+  [1, 538296293],
+  [8, 537837581],
+];
+
+/**
+ * Replays that game and returns the position either side of its last move.
+ * Every move goes through the rules engine: change the rules and this fails,
  * rather than illustrating a cascade that can no longer happen.
  */
 function buildCascade() {
@@ -182,19 +203,20 @@ function buildCascade() {
     captureShare: 0.75,
     captureMode: "convert",
   };
-  const level = (turn) => (turn % 3 === 0 ? "greedy" : "search");
-
   const state = createGame(config);
-  let rng = 55;
-  const random = () => (rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const recorded = ([orientation, cell]) => {
+    const move = legalMoves(state).find(
+      (m) => m.orientation === orientation && Math.min(...m.cells) === cell,
+    );
+    if (!move) throw new Error(`recorded move ${orientation}:${cell} is no longer legal`);
+    return move;
+  };
 
-  for (let turn = 0; turn < 13; turn++) {
-    applyMove(state, chooseMove(state, { level: level(turn), random }));
-  }
+  for (const entry of CASCADE_GAME.slice(0, -1)) applyMove(state, recorded(entry));
 
   const before = cloneGame(state);
   const placedId = before.nextTileId;
-  const move = chooseMove(state, { level: level(13), random });
+  const move = recorded(CASCADE_GAME[CASCADE_GAME.length - 1]);
 
   // The same move with capture switched off, to separate what the placement
   // does on its own from what the first conversion then does.

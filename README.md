@@ -146,7 +146,7 @@ npm run manual
 
 Nothing on that page is drawn by hand. The masthead patch is a real packing from
 `pack()`, the twelve orientation outlines come from `HAT_ORIENTATIONS`, and the
-cascade figure is an actual position replayed from a seed — including the
+cascade figure is an actual position replayed move by move — including the
 perimeter counts quoted in its caption, so the prose and the picture cannot
 disagree. If the derivation, the packer or the capture rule changes, the build
 either follows or fails loudly.

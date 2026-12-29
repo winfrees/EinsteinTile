@@ -61,6 +61,7 @@ function baseConfig(): Partial<GameConfig> {
     captureMode: (args.get("mode") ?? "convert") as "convert" | "remove",
     conversionBonus: number("bonus", 0.05),
     captureValue: number("value", 10),
+    tileValue: number("tile-value", 0),
   };
   if (args.has("right") || args.has("left")) {
     config.inventory = { right: number("right", 27), left: number("left", 4) };
@@ -103,6 +104,7 @@ const SWEEP_KEYS: Record<string, keyof GameConfig> = {
   bonus: "conversionBonus",
   radius: "boardRadius",
   value: "captureValue",
+  "tile-value": "tileValue",
 };
 
 function applySweep(setup: SimSetup, key: string, value: string): SimSetup {

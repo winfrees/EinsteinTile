@@ -238,6 +238,9 @@ The game ends on two consecutive passes, or when nobody can move. The higher
 real measure under conversion, since taking a tile moves it from one column to
 the other. Equal on both is a draw.
 
+The screen says which of these is deciding the game: a line under the score
+table during play, and the reason with the result at the end.
+
 A game with no captures at all is therefore decided purely on tiles held —
 which usually means on who got more tiles down before the board filled.
 
@@ -252,10 +255,13 @@ previewed tile, so there is never a mismatch between preview and result.
 
 **Tile numbers.** Every placed tile carries its number, so the final position
 can be discussed and read back. Hovering a tile reports its owner, its hand,
-and how far along the way to capture it is.
+and how many of the contacts needed to convert it the opponent has. (*Contacts*
+is the on-screen word for the slots of §4. Every tile has 14.)
 
-**Tiles under pressure** are outlined in warning red: thinly once an attacker
-holds 55% of their perimeter, heavily at 85%.
+**Tiles under pressure** are outlined in red. An outlined tile is close to
+changing sides, and shows a count such as *9/11*: the opponent has 9 of the 11
+contacts needed. At the default share the outline is thin from 6 contacts and
+thick from 9. The legend on the game screen follows the share you play with.
 
 **The orientation readout** sits in the top corner of the board. It draws the
 tile you are holding at its true orientation and states:
@@ -267,8 +273,8 @@ tile you are holding at its true orientation and states:
 That last number is the one to watch. "0 fits" means rotating or flipping is
 required — not that the game is refusing a legal move.
 
-**Close to converting** lists the five tiles nearest to changing hands, at 50%
-or more, each with its number and percentage. It counts only the attacker's
+**Close to converting** lists the five outlined tiles nearest to changing
+hands, each with its number and its count of contacts. It counts only the attacker's
 edges, so a tile that merely happens to be ringed by its own side never appears
 there.
 

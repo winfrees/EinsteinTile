@@ -198,3 +198,14 @@ test("explicit widths are honoured and narrow ones still play", () => {
   );
   assert.ok(record.turns > 0);
 });
+
+test("repeated games are counted and get no error margin", () => {
+  const record = runGame(setup(), 0);
+  const result = runSimulation(setup({ games: 4 }));
+  assert.equal(summarize(result.records).distinctGames, 4);
+  assert.match(formatReport(result), /1 s\.e\./);
+
+  const repeated = { ...result, records: [record, record, record, record] };
+  assert.equal(summarize(repeated.records).distinctGames, 1);
+  assert.match(formatReport(repeated), /only 1 of 4 games are distinct/);
+});

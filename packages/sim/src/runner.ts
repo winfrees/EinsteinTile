@@ -163,6 +163,9 @@ export function runGame(setup: SimSetup, index: number): GameRecord {
     leadChanges,
     capped,
     durationMs: now() - started,
+    line: state.history
+      .map(({ move }) => (move ? `${move.orientation}:${Math.min(...move.cells)}` : "pass"))
+      .join(" "),
     ...(setup.collectMoves ? { moves } : {}),
   };
 }

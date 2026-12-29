@@ -45,6 +45,11 @@ export interface GameConfig {
    */
   conversionBonus: number;
   /**
+   * Points for each tile a player holds, added on top of conversion points.
+   * Zero, the default, leaves tiles held as a tiebreak only.
+   */
+  tileValue: number;
+  /**
    * How encirclement resolves. See docs/GAME-DESIGN.md section 4.
    *
    *   strict — every neighbour must belong to a single opponent. A tile of the
@@ -119,6 +124,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   captureValue: 10,
   captureMode: "convert",
   conversionBonus: 0.05,
+  tileValue: 0,
   captureRule: "strict",
   captureShare: 0.75,
 };
@@ -335,12 +341,14 @@ export function resolveCaptures(state: GameState, capturer: PlayerId): number[] 
 /**
  * A player's total, including the conversion bonus. Conversions are worth their
  * points twice over: once when banked, and again as a percentage lift on
- * everything else — turning tiles is meant to compound.
+ * everything else — turning tiles is meant to compound. Points for tiles held,
+ * when the setting is on, are added flat and are not lifted by the bonus.
  */
 export function finalScore(state: GameState, player: PlayerId): number {
-  const base = state.scores[player];
-  const bonus = 1 + state.config.conversionBonus * state.captures[player];
-  return Math.round(base * bonus);
+  const { conversionBonus, tileValue } = state.config;
+  const converted = state.scores[player] * (1 + conversionBonus * state.captures[player]);
+  const held = tileValue === 0 ? 0 : tileCounts(state)[player];
+  return Math.round(converted + tileValue * held);
 }
 
 /** Tiles currently owned by each player. */
@@ -470,6 +478,33 @@ export function captureThreat(state: GameState, tileId: number): number {
   return share.byPlayer[opponent] / share.total;
 }
 
+/**
+ * The same question as captureThreat, in whole contacts rather than a fraction:
+ * how many the opponent holds, and how many they need. A player can count these
+ * on the board, which they cannot do with a percentage.
+ */
+export function captureProgress(
+  state: GameState,
+  tileId: number,
+): { held: number; needed: number; total: number } | null {
+  const tile = state.tiles.get(tileId);
+  if (!tile) return null;
+  const share = boundaryShare(state, tile, boardCells(state.config.boardRadius));
+  return {
+    held: share.byPlayer[tile.owner === 0 ? 1 : 0],
+    needed: contactsNeeded(share.total, state.config),
+    total: share.total,
+  };
+}
+
+/** Contacts an attacker needs, out of a tile's total, under the given rules. */
+export function contactsNeeded(
+  total: number,
+  config: Pick<GameConfig, "captureRule" | "captureShare">,
+): number {
+  return config.captureRule === "soft" ? Math.ceil(total * config.captureShare) : total;
+}
+
 /** The share of a tile's perimeter each player holds, for display and search. */
 export function perimeterShare(
   state: GameState,
@@ -494,16 +529,29 @@ export function cloneGame(g: GameState): GameState {
   };
 }
 
-export function winner(state: GameState): PlayerId | "draw" | null {
-  if (!state.finished) return null;
+export interface Standing {
+  /** Who is ahead, or "draw" when nothing separates the players. */
+  leader: PlayerId | "draw";
+  /** What puts them ahead: the score, or tiles held once scores are level. */
+  by: "score" | "tiles" | "nothing";
+}
 
+/**
+ * Who is ahead and why. Once the game is over this is the result, so the
+ * reason a screen gives for a win cannot disagree with the rule that decided it.
+ */
+export function standing(state: GameState): Standing {
   const a = finalScore(state, 0);
   const b = finalScore(state, 1);
-  if (a !== b) return a > b ? 0 : 1;
+  if (a !== b) return { leader: a > b ? 0 : 1, by: "score" };
 
   // Equal points: the larger holding wins. Under conversion this is a real
   // measure, since taking a tile moves it from one column to the other.
   const [ta, tb] = tileCounts(state);
-  if (ta === tb) return "draw";
-  return ta > tb ? 0 : 1;
+  if (ta === tb) return { leader: "draw", by: "nothing" };
+  return { leader: ta > tb ? 0 : 1, by: "tiles" };
+}
+
+export function winner(state: GameState): PlayerId | "draw" | null {
+  return state.finished ? standing(state).leader : null;
 }

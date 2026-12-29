@@ -4,16 +4,20 @@ import { test } from "node:test";
 import { chooseMove } from "../../ai/src/player.js";
 import {
   applyMove,
+  captureProgress,
   captureThreat,
   cloneGame,
+  contactsNeeded,
   createGame,
   type GameState,
   finalScore,
   legalMoves,
   pass,
   perimeterShare,
+  standing,
   type PlayerId,
   tileCounts,
+  winner,
 } from "../src/game.js";
 
 function rng(seed: number): () => number {
@@ -290,4 +294,72 @@ test("conversions cascade and terminate", () => {
     assert.ok(turns < 200, "resolution must terminate");
     assert.ok(biggest >= 1, "at least one conversion should have happened");
   }
+});
+
+test("a tile falls at exactly the contacts shown, and not one sooner", () => {
+  // The count on screen and the capture rule must be the same rule, at every
+  // threshold: after each move no opposing tile may stand at or past the number.
+  let near = 0;
+  for (const captureShare of [0.6, 0.7, 0.75]) {
+    const state = soft({ captureShare });
+    const random = rng(5151);
+    while (!state.finished) {
+      const mover = state.current;
+      const before = cloneGame(state);
+      const move = chooseMove(state, { level: "greedy", random });
+      if (!move) {
+        pass(state);
+        continue;
+      }
+      applyMove(state, move);
+      for (const tile of state.tiles.values()) {
+        if (tile.owner === mover) continue;
+        const { held, needed, total } = captureProgress(state, tile.id)!;
+        assert.equal(total, 14);
+        assert.equal(needed, contactsNeeded(14, state.config));
+        assert.ok(held < needed, `tile ${tile.id} stands at ${held} of ${needed}`);
+        if (held === needed - 1) near++;
+      }
+      assert.ok(state.captures[mover] >= before.captures[mover]);
+    }
+  }
+  assert.ok(near > 0, "expected some tile to stand one contact short");
+});
+
+test("the threshold is a whole number of contacts", () => {
+  const needed = (captureShare: number) => contactsNeeded(14, { captureRule: "soft", captureShare });
+  assert.deepEqual([0.6, 0.7, 0.75, 1].map(needed), [9, 10, 11, 14]);
+  assert.equal(contactsNeeded(14, { captureRule: "strict", captureShare: 0.5 }), 14);
+});
+
+test("the reason for a result matches the rule that decided it", () => {
+  const state = advanceTo(soft(), 200, 77);
+  assert.ok(state.finished);
+
+  const set = (scores: [number, number], captures: [number, number], owners: PlayerId[]) => {
+    const g = cloneGame(state);
+    g.scores = scores;
+    g.captures = captures;
+    g.tiles = new Map([...g.tiles.values()].slice(0, owners.length).map((t, i) => [t.id, { ...t, owner: owners[i] }]));
+    return g;
+  };
+  const cases: [GameState, PlayerId | "draw", string][] = [
+    [set([10, 20], [1, 2], [0, 0, 0, 1]), 1, "score"],
+    [set([0, 0], [0, 0], [0, 0, 1]), 0, "tiles"],
+    [set([10, 10], [1, 1], [0, 1, 1]), 1, "tiles"],
+    [set([0, 0], [0, 0], [0, 1]), "draw", "nothing"],
+  ];
+  for (const [g, leader, by] of cases) {
+    assert.deepEqual(standing(g), { leader, by });
+    assert.equal(winner(g), leader);
+  }
+});
+
+test("points for tiles held are off by default and flat when on", () => {
+  const state = advanceTo(soft(), 200, 77);
+  const [a] = tileCounts(state);
+  const without = finalScore(state, 0);
+  state.config = { ...state.config, tileValue: 3 };
+  assert.equal(finalScore(state, 0), without + 3 * a);
+  assert.equal(createGame().config.tileValue, 0);
 });

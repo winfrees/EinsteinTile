@@ -14,6 +14,16 @@ import { outline } from "../../../packages/geometry/src/polykite.js";
 import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
 import { initSandbox } from "./sandbox.js";
 import {
+  conversionText,
+  OUTLINE,
+  outlineText,
+  PLAYER_NAMES,
+  progressText,
+  resultText,
+  scoringRules,
+  standingText,
+} from "./scoring.js";
+import {
   BINDING_HINTS,
   direction,
   EMPTY_PAD,
@@ -28,6 +38,7 @@ import {
 import {
   applyMove,
   boardCells,
+  captureProgress,
   captureThreat,
   cloneGame,
   createGame,
@@ -41,11 +52,9 @@ import {
   pass,
   type PlayerId,
   tileCounts,
-  winner,
 } from "../../../packages/rules/src/game.js";
 
 const SCALE = 15;
-const PLAYER_NAMES = ["Amber", "Teal"];
 
 let state: GameState;
 let orientation = 0;
@@ -182,12 +191,14 @@ function scheduleAi(): void {
       render();
       return;
     }
+    const before = cloneGame(state);
     const move = chooseMove(state, { level });
     if (move) applyMove(state, move);
     else pass(state);
     aiThinking = false;
     hover = null;
     render();
+    announceConversions(before);
   }, aiDelayMs);
 }
 
@@ -298,7 +309,7 @@ function onHover(cell: Cell): void {
   if (state.finished) return;
   const occupant = state.board.get(cell) ?? null;
   if (occupant !== null && occupant !== lastInfoTile) {
-    showTileInfo(occupant, captureThreat(state, occupant));
+    showTileInfo(occupant);
   }
   lastInfoTile = occupant;
 }
@@ -316,10 +327,17 @@ function onClick(): void {
     );
     return;
   }
-  history.push(cloneGame(state));
+  const before = cloneGame(state);
+  history.push(before);
   applyMove(state, hover);
   hover = null;
   render();
+  announceConversions(before);
+}
+
+function announceConversions(before: GameState): void {
+  const message = conversionText(before, state);
+  if (message) flashMessage(message);
 }
 
 /**
@@ -613,7 +631,11 @@ function render(): void {
 
 function renderTiles(): void {
   tileLayer.replaceChildren();
-  for (const tile of state.tiles.values()) {
+  // Closest to converting drawn last, so neighbours do not cover their outline.
+  const drawn = [...state.tiles.values()]
+    .map((tile) => ({ tile, threat: captureThreat(state, tile.id) }))
+    .sort((a, b) => a.threat - b.threat);
+  for (const { tile, threat } of drawn) {
     const loop = outline(tile.cells);
     if (!loop) continue;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -623,9 +645,9 @@ function renderTiles(): void {
       `tile p${tile.owner}${tile.reflected ? " reflected" : ""}`,
     );
 
-    const threat = captureThreat(state, tile.id);
-    if (threat >= 0.85) path.classList.add("doomed");
-    else if (threat >= 0.55) path.classList.add("threatened");
+    const outlined = threat >= OUTLINE.thin;
+    if (threat >= OUTLINE.heavy) path.classList.add("doomed");
+    else if (outlined) path.classList.add("threatened");
 
     tileLayer.appendChild(path);
 
@@ -635,6 +657,17 @@ function renderTiles(): void {
     label.setAttribute("y", cy.toFixed(2));
     label.setAttribute("class", `tile-label p${tile.owner}`);
     label.textContent = String(tile.id);
+    // An outlined tile carries its count, so the outline explains itself.
+    const progress = outlined ? captureProgress(state, tile.id) : null;
+    if (progress) {
+      const count = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      count.setAttribute("x", cx.toFixed(2));
+      count.setAttribute("dy", "9");
+      count.setAttribute("class", "tile-count");
+      count.textContent = `${progress.held}/${progress.needed}`;
+      label.setAttribute("y", (cy - 4).toFixed(2));
+      label.appendChild(count);
+    }
     tileLayer.appendChild(label);
   }
 }
@@ -715,7 +748,6 @@ function text(id: string, value: string): void {
 
 function renderStatus(): void {
   renderHud();
-  const w = winner(state);
   const hand = handOf(orientation);
 
   text(
@@ -726,16 +758,19 @@ function renderStatus(): void {
         ? `${PLAYER_NAMES[state.current]} is thinking…`
         : `${PLAYER_NAMES[state.current]} to place`,
   );
-  text(
-    "result",
-    state.finished
-      ? w === "draw"
-        ? "Drawn."
-        : w === null
-          ? ""
-          : `${PLAYER_NAMES[w]} wins.`
-      : "",
-  );
+  text("result", resultText(state));
+  text("standing", standingText(state));
+  text("outline-legend", outlineText(state));
+  const rules = document.getElementById("scoring-help");
+  if (rules) {
+    rules.replaceChildren(
+      ...scoringRules(state).map((line) => {
+        const li = document.createElement("li");
+        li.textContent = line;
+        return li;
+      }),
+    );
+  }
   text("orientation", `${hand}-handed, rotation ${orientation % 6}`);
 
   const tiles = tileCounts(state);
@@ -755,7 +790,7 @@ function renderStatus(): void {
 
   const threats = [...state.tiles.values()]
     .map((t) => ({ t, e: captureThreat(state, t.id) }))
-    .filter((x) => x.e >= 0.5)
+    .filter((x) => x.e >= OUTLINE.thin)
     .sort((a, b) => b.e - a.e)
     .slice(0, 5);
   const list = document.getElementById("threats");
@@ -767,12 +802,11 @@ function renderStatus(): void {
       li.textContent = "None yet.";
       list.appendChild(li);
     }
-    for (const { t, e } of threats) {
+    for (const { t } of threats) {
       const li = document.createElement("li");
       li.innerHTML =
         `<span class="swatch p${t.owner}"></span>` +
-        `${PLAYER_NAMES[t.owner]} tile #${t.id}` +
-        `${t.reflected ? " (left)" : ""} — ${Math.round(e * 100)}% to capture`;
+        `${PLAYER_NAMES[t.owner]} tile #${t.id}: ${progressText(state, t.id)}`;
       list.appendChild(li);
     }
   }
@@ -780,13 +814,13 @@ function renderStatus(): void {
   document.body.dataset.player = String(state.current);
 }
 
-function showTileInfo(id: number, threat: number): void {
+function showTileInfo(id: number): void {
   const tile = state.tiles.get(id);
   if (!tile) return;
   flashMessage(
     `Tile #${id}: ${PLAYER_NAMES[tile.owner]}, ` +
-      `${tile.reflected ? "left" : "right"}-handed, ` +
-      `${Math.round(threat * 100)}% of the way to capture.`,
+      `${tile.reflected ? "left" : "right"}-handed. ` +
+      progressText(state, id),
   );
 }
 

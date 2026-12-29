@@ -1018,7 +1018,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       <div class="aside">
         <span class="label">Worth knowing</span>
         <p>
-          A game with no captures at all is decided purely on tiles held, which
+          The screen says what is deciding the game, during play and with the
+          result. A game with no captures at all is decided purely on tiles held, which
           usually means on who got more tiles down before the board filled. On a
           small board that is a common way for a game to finish.
         </p>
@@ -1041,13 +1042,16 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
       <p>
         Every placed tile carries its number, so a finished position can be read
         back and talked about. Hovering a tile reports its owner, its hand, and
-        how far along the way to capture it is.
+        how many of the contacts needed to convert it the opponent has.
+        <em>Contacts</em> is the on-screen word for slots; every tile has 14.
       </p>
 
       <h3>Tiles under pressure</h3>
       <p>
-        Outlined in warning red: thinly once an attacker holds 55% of the
-        perimeter, heavily at 85%.
+        Outlined in red. An outlined tile is close to changing sides, and shows
+        a count such as <em>9/11</em>: the opponent has 9 of the 11 contacts
+        needed. At the default share the outline is thin from 6 contacts and
+        thick from 9.
       </p>
 
       <h3>The orientation readout</h3>
@@ -1067,8 +1071,8 @@ npm run serve     # http://localhost:5173/apps/web/index.html</code></pre>
 
       <h3>Close to converting</h3>
       <p>
-        Lists the five tiles nearest to changing hands, at 50% or more, each with
-        its number and percentage. It counts only the attacker's edges, so a tile
+        Lists the five outlined tiles nearest to changing hands, each with
+        its number and its count of contacts. It counts only the attacker's edges, so a tile
         that merely happens to be ringed by its own side never appears there.
       </p>
 
