@@ -43,8 +43,8 @@ Working rules:
 | --- | --- | --- | --- |
 | V-01 Geometry | GEO-01…05 | `hat.test.ts` passes, including the full derivation. GEO-01 by code inspection | Existing |
 | V-02 Legal moves | RUL-01…04 | `legality.test.ts` and `game.test.ts` pass. New: kite counts for radius 1–6 equal the formula | Existing, extend |
-| V-03 End of game | RUL-05, RUL-11, RUL-12 | Hand-built positions for a win on points, a win on tiles held, a draw, and a dead position. Passing after the end is refused | New |
-| V-04 Capture boundary | RUL-06, RUL-15 | A tile with 10 of 14 slots held survives and with 11 falls, for each threshold from 1 to 14 | New |
+| V-03 End of game | RUL-05, RUL-11, RUL-12 | Hand-built positions for a win on points, a win on tiles held, a level game won by the second player, a draw when that option is on, and a dead position. Passing after the end is refused | New |
+| V-04 Capture boundary | RUL-06, RUL-15 | A tile with 10 of 14 slots held survives a threshold of 11 and falls at 10, and likewise for each threshold from 1 to 14 | New |
 | V-05 Capture behaviour | RUL-07…10 | `capture.test.ts` passes | Existing |
 | V-06 Settings | RUL-13, RUL-14 | Each out-of-range value is refused with a reason. Defaults match the specification table | New |
 | V-07 Opponent | AI-01, AI-02, AI-04 | `player.test.ts` passes. New: a position with a capture available, in which normal and deep both take it | Existing, extend |
@@ -103,8 +103,8 @@ which settles very little.
 Check that games are distinct before trusting any standard error. Until F-20 is
 fixed, also repeat the batch from at least two starting seeds.
 
-The rule Seth chooses must be confirmed on new seeds. The best of many options
-tends to look a little better than it is.
+A rule chosen from several must be confirmed on new seeds, because the best of
+many options tends to look a little better than it is.
 
 A first-move strategy must pass the seat test at both normal and deep, and must
 not push conversions below their target. If it asks a player to choose, as a
@@ -132,7 +132,7 @@ Every need, the requirements that serve it, and how each side is checked.
 | UN-01 | RUL-01, RUL-05, UI-09, QUA-03 | V-02, V-03, V-12, V-19 | A |
 | UN-02 | RUL-02, RUL-03, AI-06, UI-01…04, UI-15 | V-02, V-10, V-14, V-15 | A |
 | UN-03 | RUL-10, RUL-11, RUL-15, UI-11, UI-12 | V-03, V-04, V-05, V-13 | B |
-| UN-04 | RUL-04, RUL-06…08, RUL-16, RUL-17, RUL-21 | V-02, V-04, V-05, V-20 | C, balance |
+| UN-04 | RUL-04, RUL-06…08, RUL-11, RUL-16, RUL-17, RUL-21 | V-02…05, V-20 | C, balance |
 | UN-05 | AI-01, AI-03, AI-05, UI-10 | V-07, V-08, V-09, V-12 | C |
 | UN-06 | UI-06, UI-07 | V-11 | D |
 | UN-07 | DST-01…03, DST-07 | V-17, V-18 | E |
@@ -198,18 +198,18 @@ close those gaps.
 
 ### Progress on fixes
 
-As of 2026-12-28. The findings above and the requirement statuses describe
+As of 2026-12-29. The findings above and the requirement statuses describe
 v1.5.1. They change when a fix is merged, not when it is written.
 
 | Findings | State | Evidence |
 | --- | --- | --- |
-| F-04, F-05, F-14 | Fixed in PR 20, not merged | Re-run in a browser on PR 23, which includes PR 20: no overlap, Enter on *New game* places nothing, page height 800 px at 1280×800 |
+| F-04, F-05, F-14 | Fixed in PR 20, merged | Re-run in a browser on PR 23, which includes PR 20: no overlap, Enter on *New game* places nothing, page height 800 px at 1280×800 |
 | F-06, F-07, F-12, F-17 | Fixed in PR 23, not merged | The review's own checks re-run on PR 23: right-click places nothing, *small* gives 114 kites, 6 moves in 4 s after three presses of *New game*, malformed address answered with 400 |
 | F-08, F-09, F-10 | Fixed in PR 23, not merged | New automated tests; all 84 pass |
 | F-11, F-15, F-16, F-18, F-19 | Fixed in PR 23, not merged | Reported by that pull request; not re-run here. The manual's red-outline text is left to the scoring work |
-| F-02, F-13 | Fixed in PR 24, not merged | Reported by that pull request: every game in every batch was distinct, and the screen gives the reason for a win. Not re-run here. Deep still falls short of RUL-17 |
-| F-01 | Measured, fix recommended, waiting for Seth's choice | `docs/SCORING-OPTIONS.md` in PR 24 |
-| F-20 | Being fixed in PR 24, not merged | The simulator takes a better generator, with a test for SIM-08. Results from v1.5.1 seeds, including the 120-game figure in F-01, will not replay afterwards |
+| F-02, F-13 | Fixed in PR 24, not merged | Reported by that pull request: every game in every batch was distinct, and the screen gives the reason for a win. Not re-run here. At deep, 76% of games have a conversion under the new rule, short of RUL-17's 90% |
+| F-01 | Fixed in PR 24 by the rule Seth chose, not merged | Checked by that thread on new seeds, before and after. Normal: 60% ± 2 to 47% ± 2 (600 games). Deep: 80% ± 3 to 53% ± 3 (240 games), inside the target but not proven below 55%. Not re-run here |
+| F-20 | Fixed in PR 24, not merged | The simulator uses a better generator, with a test for SIM-08. Results from v1.5.1 seeds, including the 120-game figure in F-01, will not replay afterwards |
 | F-03 | Open | — |
 
 The browser checks behind V-10 to V-12, V-14 and V-15 were run by script but

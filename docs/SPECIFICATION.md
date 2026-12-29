@@ -57,6 +57,11 @@ Dependencies point one way. TypeScript compiles to native ES modules with
 | `captureValue` | 10 | same | ≥ 0 |
 | `conversionBonus` | 0.05 | same | ≥ 0 |
 
+Agreed for the next release and built in PR 24: `captureShare` defaults to 0.7,
+which is 10 of 14 slots, and a new setting `levelGame` decides a game level on
+points and tiles held. Its values are `second` (the default: the player who moved
+second wins) and `draw`. Section 3.4's outline figures shift with the threshold.
+
 A board of radius *r* has `6(3r² + 3r + 1)` kites: 114, 222 and 366 for the
 small, medium and large boards.
 
@@ -192,9 +197,9 @@ What each unmet requirement needs. The order is the recommended order of work.
 | 2 | AI-05, SIM-07 | Deep breaks ties, and chooses among moves within a small margin of the best, using the injected random source. Reports count distinct games by move sequence. |
 | 2 | SIM-08 | Mix each game's seed before use, or use a better generator. Successive games now start only 0.069 apart in the generator's range, so a short batch steps through the openings in a pattern. |
 | 2 | RUL-12, RUL-13, RUL-14 | `pass` throws on a finished game. `createGame` checks every setting against section 3.1. The engine default becomes soft capture. |
-| 2 | RUL-15 | Replace `captureShare` with `captureSlots`, 1–14, default 11. Accept the old name when reading, converting with the table in 3.3. |
+| 2 | RUL-15 | Replace `captureShare` with `captureSlots`, 1–14, default 10. Accept the old name when reading, converting with the table in 3.3. |
 | 3 | UI-02 | When a turn starts and the pointer has not moved, select the legal placement nearest the last tile and draw it as an outline. |
 | 3 | UI-11, UI-12 | The result line gives the reason, for example "Amber wins 16 tiles to 15, no conversions". The threat list and hover text say "9 of 11 slots needed", and a legend explains the red outline. |
 | 3 | UI-13, UI-14, UI-15 | One screen-height layout: board, turn and score always visible, with tabs for setup, scoring, sandbox and help. Add a pattern or mark per player. |
 | 3 | AI-06 | Choose moves in a worker, as batches already do. |
-| 4 | RUL-16, RUL-17, RUL-21 | Compare candidate rules in the simulator. Recommended, not yet chosen: 10 slots, and the second player wins when points and tiles held are both level. A swap ("pie") rule is untested. |
+| 4 | RUL-16, RUL-17, RUL-21 | Compare candidate rules in the simulator. Chosen: 10 slots, and the second player wins when points and tiles held are both level. Deep still misses RUL-17, so a further change or a lower target is open. A swap ("pie") rule is untested. |

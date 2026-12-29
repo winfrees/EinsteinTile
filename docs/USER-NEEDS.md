@@ -44,7 +44,7 @@ the need.
 | UN-06 | play entirely with whichever input they have: mouse, touch, keyboard or controller | All players | D | Partly met |
 | UN-07 | run the game on Windows, Linux or a Steam Deck, offline, without developer tools | All players | D | Met in CI, not confirmed on a Deck |
 | UN-08 | take back a mistake, and not trigger a move by accident | All players | D, R | Partly met |
-| UN-09 | see the whole game on one screen, with setup, scoring and help one step away | All players, handheld especially | P3, P4 | **Not met** |
+| UN-09 | see the whole game on one screen, with setup, scoring and help one step away | All players, handheld especially | P3, P4 | Met since PR 20, not tried on a Deck |
 | UN-10 | answer balance questions with data that can be reproduced and exported | Designer | D | Partly met |
 | UN-11 | trust that the tile is the real Hat and that the rules are applied exactly | Players, designer | D | Met |
 | UN-12 | change, build and release the game and learn quickly if something broke | Maintainer | D | Partly met |

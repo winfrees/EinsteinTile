@@ -4,7 +4,8 @@ Testable statements of what EinsteinTile shall do. Each traces up to a need in
 [USER-NEEDS.md](USER-NEEDS.md) and across to a check in
 [VERIFICATION-AND-VALIDATION.md](VERIFICATION-AND-VALIDATION.md).
 
-**Status:** draft for review. Baseline: commit `c026519`, release v1.5.1.
+**Status:** draft for review. Statuses describe release v1.5.1 (commit
+`c026519`) unless they name a later pull request.
 
 ## How to read the status column
 
@@ -43,14 +44,14 @@ IDs are permanent. A dropped requirement is marked withdrawn, never reused.
 | RUL-08 | A captured tile shall change owner and stay in place. Captures shall cascade until nothing more falls, and shall always terminate. | UN-04 | Tested |
 | RUL-09 | Strict capture and capture by removal shall remain available as options. | UN-10 | Tested |
 | RUL-10 | The final score shall be 10 points per conversion × (1 + 0.05 × conversions), rounded. Both values shall be configurable. | UN-03 | Tested |
-| RUL-11 | The higher final score shall win. Equal scores shall go to the player holding more tiles, and equality on both shall be a draw. | UN-03 | Observed; not asserted directly |
+| RUL-11 | The higher final score shall win. Equal scores shall go to the player holding more tiles, and equality on both shall go to the player who moved second. An option shall allow a draw instead. | UN-03, UN-04 | Agreed for the last step; in v1.5.1 it is a draw. PR 24 changes it |
 | RUL-12 | Illegal moves shall be rejected, and a finished game shall not change. | UN-11 | **Not met** for passing (F-08) |
 | RUL-13 | Settings outside their valid range shall be rejected with a reason. | UN-10 | **Not met** (F-09) |
 | RUL-14 | The engine's default settings shall be the documented defaults. | UN-10, UN-12 | **Not met** (F-10) |
-| RUL-15 | The capture threshold shall be set and shown as a whole number of slots out of 14. | UN-03, UN-10 | Proposed (F-03) |
-| RUL-16 | Neither seat shall win more than 55% of decided games between equal opponents at default settings. | UN-04 | Agreed; currently **not met**: 63% normal, 74% deep (F-01) |
-| RUL-17 | At default settings, at least 90% of games between equal computer opponents, at every level, shall contain a conversion. | UN-04 | Agreed; met at normal (98%), **not met** at deep (53%) (F-02) |
-| RUL-21 | The default rules shall include a way to offset the advantage of moving first. It shall be explained to players on screen and work both against a person and against the computer. | UN-04 | Need agreed, strategy **proposed**; currently **not met** (F-01) |
+| RUL-15 | The capture threshold shall be set and shown as a whole number of slots out of 14. The default shall be 10. | UN-03, UN-10 | Default agreed, 11 in v1.5.1; setting it in slots is proposed (F-03) |
+| RUL-16 | Neither seat shall win more than 55% of decided games between equal opponents at default settings. | UN-04 | Agreed; **not met** in v1.5.1. With PR 24: met at normal (47% ± 2), inside the target but not proven at deep (53% ± 3) (F-01) |
+| RUL-17 | At default settings, at least 90% of games between equal computer opponents, at every level, shall contain a conversion. | UN-04 | Agreed; **not met** at deep in v1.5.1 (about half) or with PR 24 (76%). Met at normal in both (F-02) |
+| RUL-21 | The default rules shall include a way to offset the advantage of moving first. It shall be explained to players on screen and work both against a person and against the computer. | UN-04 | Agreed: the second player wins when points and tiles held are both level. **Not met** in v1.5.1, built in PR 24 (F-01) |
 | RUL-18 | Tier 2 legality shall forbid placements that leave a gap no tile can fill. | UN-14 | Planned |
 | RUL-19 | Tier 3 legality shall keep the patch extendable to a true Hat tiling. | UN-14 | Planned |
 | RUL-20 | Completed metatiles and supertiles shall be recognised and scored by order and owner. | UN-14 | Planned |
@@ -71,19 +72,19 @@ IDs are permanent. A dropped requirement is marked withdrawn, never reused.
 | ID | Requirement | Need | Status |
 | --- | --- | --- | --- |
 | UI-01 | The preview shall snap to the nearest legal placement in range, and placing shall place exactly what is previewed. | UN-02 | Observed |
-| UI-02 | When a turn starts, the preview shall appear outlined at a legal placement next to the last tile, never on top of a placed tile. | UN-02 | Proposed; currently **not met** (F-04) |
+| UI-02 | When a turn starts, the preview shall appear outlined at a legal placement next to the last tile, never on top of a placed tile. | UN-02 | Agreed; met since PR 20 (F-04) |
 | UI-03 | Rotate shall skip orientations that fit nowhere. Flip shall be refused with a message when that hand is empty. | UN-02 | Observed for flip; skipping by inspection |
 | UI-04 | The hand, rotation and number of places the tile fits shall always be visible. | UN-02 | Observed |
 | UI-05 | Undo shall return to the previous position in which a person was to move. | UN-08 | Observed |
 | UI-06 | Aim, place, rotate, flip, undo and pass shall each be reachable from mouse or touch with on-screen buttons, from the keyboard, and from a standard controller. | UN-06 | Controller mapping tested; rest observed in part |
-| UI-07 | Keys pressed while a form control or button has focus shall operate that control and nothing else. | UN-06, UN-08 | **Not met** (F-05) |
+| UI-07 | Keys pressed while a form control or button has focus shall operate that control and nothing else. | UN-06, UN-08 | Met since PR 20 (F-05) |
 | UI-08 | Only the primary mouse button, a tap, or a place command shall place a tile. | UN-08 | **Not met** (F-06) |
 | UI-09 | Changing a setting on screen shall take effect, and controls shall show the settings in force, however the game was opened. | UN-01 | **Not met** (F-07) |
 | UI-10 | At most one computer move shall be pending at any time. | UN-05 | **Not met** (F-12) |
 | UI-11 | At the end of a game the screen shall state the winner and the reason: conversion points, or tiles held when points are equal. | UN-03 | Proposed; currently **not met** (F-13) |
 | UI-12 | The red outline shall be explained on the game screen, with the slots held and slots needed for a tile. | UN-03 | Proposed; currently **not met** (F-13) |
-| UI-13 | At 1280×800, the board, turn, score and messages shall all be visible without scrolling the page. | UN-09 | Proposed; currently **not met** (F-14) |
-| UI-14 | Play, setup, scoring, sandbox and help shall be reachable as tabs on one screen. | UN-09 | Proposed |
+| UI-13 | At 1280×800, the board, turn, score and messages shall all be visible without scrolling the page. | UN-09 | Agreed; met since PR 20 (F-14) |
+| UI-14 | Play, setup, scoring, sandbox and help shall be reachable as tabs on one screen. | UN-09 | Agreed; met since PR 20 |
 | UI-15 | Tile ownership shall be readable without relying on colour alone. | UN-02 | Proposed; currently **not met** (F-15) |
 
 ## 5. Simulation
@@ -134,10 +135,9 @@ Agreed by Seth on 2026-12-28:
    compared in the simulator.
 4. **The game needs a way to even out who goes first** (RUL-21).
 
-Still open, waiting for Seth's choice: the scoring change and the first-move
-strategy. The recommendation is that a tile converts at 10 of 14 slots, and that
-the second player wins when points and tiles held are both level. See
-`docs/SCORING-OPTIONS.md` in PR 24. It would meet RUL-16 at normal (49% ± 2), and
-its deep result (53% ± 4) is inside the target but not proof of it. It would not
-meet RUL-17 at deep (79%), and nor did any setting tested, down to 8 slots
-(89%). So RUL-17 at deep needs either a further rule change or a lower target.
+5. **A tile converts at 10 of 14 slots, and the second player wins when points
+   and tiles held are both level.** Chosen from the comparison in
+   `docs/SCORING-OPTIONS.md` (PR 24).
+
+Still open: RUL-17 at deep. No setting tested reached 90%, down to 8 slots
+(89%), so it needs either a further rule change or a lower target for deep.
