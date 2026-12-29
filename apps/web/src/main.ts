@@ -11,10 +11,21 @@ import { HAT_ORIENTATIONS } from "../../../packages/geometry/src/hat.js";
 import { type Cell, cellVertices } from "../../../packages/geometry/src/kite.js";
 import { type Pt, toCartesian } from "../../../packages/geometry/src/point.js";
 import { outline } from "../../../packages/geometry/src/polykite.js";
-import { chooseMove, type Level } from "../../../packages/ai/src/player.js";
+import type { Level } from "../../../packages/ai/src/player.js";
+import { AiTurn, type AiWorker } from "./ai-turn.js";
 import { initSandbox } from "./sandbox.js";
 import { startPlacement } from "./start.js";
 import { initTabs } from "./tabs.js";
+import {
+  conversionText,
+  OUTLINE,
+  outlineText,
+  PLAYER_NAMES,
+  progressText,
+  resultText,
+  scoringRules,
+  standingText,
+} from "./scoring.js";
 import {
   BINDING_HINTS,
   direction,
@@ -30,6 +41,7 @@ import {
 import {
   applyMove,
   boardCells,
+  captureProgress,
   captureThreat,
   cloneGame,
   createGame,
@@ -43,11 +55,9 @@ import {
   pass,
   type PlayerId,
   tileCounts,
-  winner,
 } from "../../../packages/rules/src/game.js";
 
 const SCALE = 15;
-const PLAYER_NAMES = ["Amber", "Teal"];
 
 let state: GameState;
 let orientation = 0;
@@ -58,12 +68,18 @@ let boardRadius = 4;
 
 /** Level playing each seat; null means a human holds it. */
 const aiLevels: [Level | null, Level | null] = [null, "search"];
-let aiThinking = false;
+const aiTurn = new AiTurn(
+  () =>
+    new Worker(new URL("./ai-worker.js", import.meta.url), {
+      type: "module",
+    }) as unknown as AiWorker,
+);
 /** Pause between computer moves, so a machine-versus-machine game is watchable. */
 let aiDelayMs = 280;
 let captureRule: "strict" | "soft" = "soft";
 /** Overridable from the query string; see configFromUrl. */
 let captureShare = DEFAULT_CONFIG.captureShare;
+let inventory = DEFAULT_INVENTORY;
 
 const svg = document.getElementById("board") as unknown as SVGSVGElement;
 const gridLayer = document.getElementById("grid") as unknown as SVGGElement;
@@ -131,32 +147,41 @@ function toBoardPoint(e: PointerEvent): { x: number; y: number } | null {
  * `?right=27&left=4&radius=3`. The balance of n to k is the central open
  * question in the design — see docs/GAME-DESIGN.md — so being able to try a
  * ratio without editing code is worth the handful of lines.
+ *
+ * Read once, at startup. The address sets where the menus start, and the menus
+ * are in charge from then on.
  */
-function configFromUrl(): { right: number; left: number } | null {
+function configFromUrl(): void {
   const params = new URLSearchParams(location.search);
   const radius = Number(params.get("radius"));
   if (Number.isInteger(radius) && radius >= 1 && radius <= 6) boardRadius = radius;
+  showRadius();
 
   const share = Number(params.get("share"));
   if (share > 0 && share <= 1) captureShare = share;
 
-  const right = Number(params.get("right"));
-  const left = Number(params.get("left"));
-  if (!params.has("right") && !params.has("left")) return null;
-  return {
-    right: Number.isInteger(right) && right >= 0 ? right : DEFAULT_INVENTORY.right,
-    left: Number.isInteger(left) && left >= 0 ? left : DEFAULT_INVENTORY.left,
+  const count = (key: "right" | "left"): number => {
+    const n = Number(params.get(key));
+    return params.has(key) && Number.isInteger(n) && n >= 0 ? n : DEFAULT_INVENTORY[key];
   };
+  const asked = { right: count("right"), left: count("left") };
+  if (asked.right + asked.left > 0) inventory = asked;
+}
+
+/** Show the board size in its menu, which lists only the usual three. */
+function showRadius(): void {
+  const menu = document.getElementById("radius") as HTMLSelectElement | null;
+  if (!menu) return;
+  const value = String(boardRadius);
+  if (!Array.from(menu.options).some((o) => o.value === value)) {
+    menu.add(new Option(`radius ${value}`, value));
+  }
+  menu.value = value;
 }
 
 function newGame(): void {
-  const inventory = configFromUrl();
-  state = createGame(
-    inventory
-      ? { boardRadius, inventory, captureRule, captureShare }
-      : { boardRadius, captureRule, captureShare },
-  );
-  aiThinking = false;
+  aiTurn.cancel();
+  state = createGame({ boardRadius, inventory, captureRule, captureShare });
   history = [];
   orientation = 0;
   hover = null;
@@ -168,33 +193,25 @@ function newGame(): void {
 }
 
 /**
- * The computer takes its turn on a timer rather than inline, so the player sees
- * their own move land before the reply arrives.
+ * The computer takes its turn after a pause rather than at once, so the player
+ * sees their own move land before the reply arrives.
  */
 function scheduleAi(): void {
-  if (aiThinking || state.finished) return;
+  if (aiTurn.busy || state.finished) return;
   const level = aiLevels[state.current];
   if (level === null) return;
 
-  aiThinking = true;
-  renderStatus();
-
-  window.setTimeout(() => {
-    // The seat may have been handed back to a human while we waited.
-    if (aiLevels[state.current] === null || state.finished) {
-      aiThinking = false;
-      render();
-      return;
-    }
-    const move = chooseMove(state, { level });
+  aiTurn.start(state, level, aiDelayMs, (move) => {
+    const before = cloneGame(state);
     if (move) applyMove(state, move);
     else pass(state);
-    aiThinking = false;
     render();
-  }, aiDelayMs);
+    announceConversions(before);
+  });
+  renderStatus();
 }
 
-const humanToMove = (): boolean => !aiThinking && aiLevels[state.current] === null;
+const humanToMove = (): boolean => !aiTurn.busy && aiLevels[state.current] === null;
 
 function drawGrid(): void {
   const cells = [...boardCells(boardRadius)];
@@ -301,7 +318,7 @@ function onHover(cell: Cell): void {
   if (state.finished) return;
   const occupant = state.board.get(cell) ?? null;
   if (occupant !== null && occupant !== lastInfoTile) {
-    showTileInfo(occupant, captureThreat(state, occupant));
+    showTileInfo(occupant);
   }
   lastInfoTile = occupant;
 }
@@ -319,10 +336,17 @@ function onClick(): void {
     );
     return;
   }
-  history.push(cloneGame(state));
+  const before = cloneGame(state);
+  history.push(before);
   applyMove(state, hover);
   aiming = "suggested";
   render();
+  announceConversions(before);
+}
+
+function announceConversions(before: GameState): void {
+  const message = conversionText(before, state);
+  if (message) flashMessage(message);
 }
 
 /**
@@ -389,14 +413,13 @@ function refreshPreview(): void {
 }
 
 function undo(): void {
-  if (aiThinking) return;
+  if (aiTurn.busy) return;
   // Stored positions are ones a human was to move in, so a single pop already
   // steps back over the computer's reply.
   const prev = history.pop();
   if (!prev) return;
   state = prev;
   aiming = "suggested";
-  aiThinking = false;
   render();
 }
 
@@ -667,7 +690,11 @@ function render(): void {
 
 function renderTiles(): void {
   tileLayer.replaceChildren();
-  for (const tile of state.tiles.values()) {
+  // Closest to converting drawn last, so neighbours do not cover their outline.
+  const drawn = [...state.tiles.values()]
+    .map((tile) => ({ tile, threat: captureThreat(state, tile.id) }))
+    .sort((a, b) => a.threat - b.threat);
+  for (const { tile, threat } of drawn) {
     const loop = outline(tile.cells);
     if (!loop) continue;
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -677,9 +704,9 @@ function renderTiles(): void {
       `tile p${tile.owner}${tile.reflected ? " reflected" : ""}`,
     );
 
-    const threat = captureThreat(state, tile.id);
-    if (threat >= 0.85) path.classList.add("doomed");
-    else if (threat >= 0.55) path.classList.add("threatened");
+    const outlined = threat >= OUTLINE.thin;
+    if (threat >= OUTLINE.heavy) path.classList.add("doomed");
+    else if (outlined) path.classList.add("threatened");
 
     tileLayer.appendChild(path);
 
@@ -689,6 +716,17 @@ function renderTiles(): void {
     label.setAttribute("y", cy.toFixed(2));
     label.setAttribute("class", `tile-label p${tile.owner}`);
     label.textContent = String(tile.id);
+    // An outlined tile carries its count, so the outline explains itself.
+    const progress = outlined ? captureProgress(state, tile.id) : null;
+    if (progress) {
+      const count = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      count.setAttribute("x", cx.toFixed(2));
+      count.setAttribute("dy", "9");
+      count.setAttribute("class", "tile-count");
+      count.textContent = `${progress.held}/${progress.needed}`;
+      label.setAttribute("y", (cy - 4).toFixed(2));
+      label.appendChild(count);
+    }
     tileLayer.appendChild(label);
   }
 }
@@ -769,26 +807,28 @@ function text(id: string, value: string): void {
 
 function renderStatus(): void {
   renderHud();
-  const w = winner(state);
 
   text(
     "turn",
     state.finished
       ? "Game over"
-      : aiThinking
+      : aiTurn.busy
         ? `${PLAYER_NAMES[state.current]} is thinking…`
         : `${PLAYER_NAMES[state.current]} to place`,
   );
-  text(
-    "result",
-    state.finished
-      ? w === "draw"
-        ? "Drawn."
-        : w === null
-          ? ""
-          : `${PLAYER_NAMES[w]} wins.`
-      : "",
-  );
+  text("result", resultText(state));
+  text("standing", standingText(state));
+  text("outline-legend", outlineText(state));
+  const rules = document.getElementById("scoring-help");
+  if (rules) {
+    rules.replaceChildren(
+      ...scoringRules(state).map((line) => {
+        const li = document.createElement("li");
+        li.textContent = line;
+        return li;
+      }),
+    );
+  }
 
   const tiles = tileCounts(state);
   for (const p of [0, 1] as PlayerId[]) {
@@ -809,7 +849,7 @@ function renderStatus(): void {
 
   const threats = [...state.tiles.values()]
     .map((t) => ({ t, e: captureThreat(state, t.id) }))
-    .filter((x) => x.e >= 0.5)
+    .filter((x) => x.e >= OUTLINE.thin)
     .sort((a, b) => b.e - a.e)
     .slice(0, 5);
   const list = document.getElementById("threats");
@@ -821,12 +861,11 @@ function renderStatus(): void {
       li.textContent = "None yet.";
       list.appendChild(li);
     }
-    for (const { t, e } of threats) {
+    for (const { t } of threats) {
       const li = document.createElement("li");
       li.innerHTML =
         `<span class="swatch p${t.owner}"></span>` +
-        `${PLAYER_NAMES[t.owner]} tile #${t.id}` +
-        `${t.reflected ? " (left)" : ""} — ${Math.round(e * 100)}% to capture`;
+        `${PLAYER_NAMES[t.owner]} tile #${t.id}: ${progressText(state, t.id)}`;
       list.appendChild(li);
     }
   }
@@ -834,13 +873,13 @@ function renderStatus(): void {
   document.body.dataset.player = String(state.current);
 }
 
-function showTileInfo(id: number, threat: number): void {
+function showTileInfo(id: number): void {
   const tile = state.tiles.get(id);
   if (!tile) return;
   flashMessage(
     `Tile #${id}: ${PLAYER_NAMES[tile.owner]}, ` +
-      `${tile.reflected ? "left" : "right"}-handed, ` +
-      `${Math.round(threat * 100)}% of the way to capture.`,
+      `${tile.reflected ? "left" : "right"}-handed. ` +
+      progressText(state, id),
   );
 }
 
@@ -874,6 +913,8 @@ for (const seat of [0, 1] as PlayerId[]) {
   document.getElementById(`player-${seat}`)?.addEventListener("change", (e) => {
     const value = (e.target as HTMLSelectElement).value;
     aiLevels[seat] = value === "human" ? null : (value as Level);
+    // Whoever holds the seat now takes this turn, not whoever held it before.
+    if (state.current === seat) aiTurn.cancel();
     render();
   });
 }
@@ -1013,6 +1054,8 @@ svg.addEventListener("pointermove", (e) => {
  * the game being playable by hand and appearing to ignore every tap.
  */
 svg.addEventListener("pointerdown", (e) => {
+  // Only the main button places. Control-click is a Mac's right-click.
+  if (e.button !== 0 || (e.ctrlKey && e.pointerType === "mouse")) return;
   if (e.timeStamp - pressedAtMs < DOUBLE_PRESS_MS) return;
   const at = toBoardPoint(e);
   const placed = state.nextTileId;
@@ -1043,6 +1086,7 @@ svg.addEventListener("pointerleave", () => {
 // Twelve orientations, and the UI never lets you pick a thirteenth.
 console.assert(HAT_ORIENTATIONS.length === 12, "expected 12 orientations");
 
+configFromUrl();
 initTabs();
 initSandbox();
 

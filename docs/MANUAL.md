@@ -36,7 +36,7 @@ Counting rotations and reflections there are **12 orientations**: rotations
 
 ```sh
 npm install
-npm test          # 53 tests, including a full re-derivation of the Hat
+npm test          # the full suite, including a full re-derivation of the Hat
 npm run serve     # http://localhost:5173/apps/web/index.html
 ```
 
@@ -169,10 +169,9 @@ off the board.
 
 ### Soft capture — the default
 
-An opponent tile falls to you when you hold **three quarters (75%) of its
-slots**.
+An opponent tile falls to you when you hold **10 of its 14 slots**.
 
-Only *your* edges count towards that fraction. The defender's own tiles, empty
+Only *your* edges count towards that number. The defender's own tiles, empty
 space and the board wall all count against you. That has a consequence worth
 stating plainly:
 
@@ -207,17 +206,18 @@ play.
 
 ### The threshold
 
-The 75% share was chosen by sweeping it in the simulator:
+Ten was chosen by comparing rules in the simulator, with normal playing normal
+over 400 games each:
 
-| `captureShare` | captures per game |
-| --- | --- |
-| 0.55 | 30.8 |
-| 0.75 | 2.6 |
-| 0.90 | 0.4 |
+| slots needed | conversions per game | |
+| --- | --- | --- |
+| 9 | 5.6 | the second player wins too often |
+| **10** | 4.1 | close to even |
+| 11 | 2.2 | the rule before; the first player wins too often |
 
-Below about 0.65 the board churns and position stops mattering; above 0.85
-captures stop happening. You can move it yourself with `?share=0.7` in the URL
-or the Sandbox's *Share* field.
+You can try another with `?share=0.75` in the URL, or test it in the Sandbox's
+*Share* field. The share is a fraction of the 14 slots, rounded up: 0.7 means
+10. [SCORING-OPTIONS.md](SCORING-OPTIONS.md) has the full comparison.
 
 ---
 
@@ -236,7 +236,11 @@ So conversions compound: two of them score 2 × 10 × 1.10 = 22, five score
 The game ends on two consecutive passes, or when nobody can move. The higher
 **final score** wins. Equal scores are broken by **tiles held**, which is a
 real measure under conversion, since taking a tile moves it from one column to
-the other. Equal on both is a draw.
+the other. If those are equal too, **the player who went second
+wins**. Going first often means placing one more tile, and this makes up for it.
+
+The screen says which of these is deciding the game: a line under the score
+table during play, and the reason with the result at the end.
 
 A game with no captures at all is therefore decided purely on tiles held —
 which usually means on who got more tiles down before the board filled.
@@ -271,12 +275,18 @@ your colour; when no legal position is within reach it floats free in grey. What
 you see is what gets placed — clicking places the previewed tile, so there is
 never a mismatch between preview and result.
 
+**Whose tile.** Amber tiles are plain and Teal tiles are striped, so telling
+them apart does not depend on colour. Left-handed tiles are paler.
+
 **Tile numbers.** Every placed tile carries its number, so the final position
 can be discussed and read back. Hovering a tile reports its owner, its hand,
-and how far along the way to capture it is.
+and how many of the contacts needed to convert it the opponent has. (*Contacts*
+is the on-screen word for the slots of §4. Every tile has 14.)
 
-**Tiles under pressure** are outlined in warning red: thinly once an attacker
-holds 55% of their perimeter, heavily at 85%.
+**Tiles under pressure** are outlined in red. An outlined tile is close to
+changing sides, and shows a count such as *9/10*: the opponent has 9 of the 10
+contacts needed. At the default share the outline is thin from 6 contacts and
+thick from 9. The legend on the game screen follows the share you play with.
 
 **The orientation readout** sits under the turn, beside the board. It draws the
 tile you are holding at its true orientation and states:
@@ -288,8 +298,8 @@ tile you are holding at its true orientation and states:
 That last number is the one to watch. "0 fits" means rotating or flipping is
 required — not that the game is refusing a legal move.
 
-**Close to converting** lists the five tiles nearest to changing hands, at 50%
-or more, each with its number and percentage. It counts only the attacker's
+**Close to converting** lists the five outlined tiles nearest to changing
+hands, each with its number and its count of contacts. It counts only the attacker's
 edges, so a tile that merely happens to be ringed by its own side never appears
 there.
 
@@ -382,8 +392,7 @@ Three strengths, set per seat:
 | **normal** | plays the best position after one move |
 | **deep** | searches a ply further, weighing the opponent's best reply |
 
-Measured at radius 4 under soft capture, **deep beats normal 75% of the time
-and easy 100%.** The *Speed* dropdown controls how long the computer pauses
+Measured at radius 4, **deep beats normal 83% of the time** (60 games). The *Speed* dropdown controls how long the computer pauses
 before moving — instant, fast, normal, slow — purely for watchability.
 
 The evaluation weighs, in descending order: captures available, pressure it can

@@ -8,6 +8,7 @@ import {
   applyMove,
   boardCells,
   createGame,
+  type GameConfig,
   encirclement,
   type GameState,
   handOf,
@@ -194,4 +195,44 @@ test("legal moves respect an exhausted hand", () => {
   const moves: Move[] = legalMoves(g);
   assert.ok(moves.length > 0);
   assert.ok(moves.every((m) => handOf(m.orientation) === "right"));
+});
+
+test("nothing can be played once the game is over, a pass included", () => {
+  const g = createGame({ boardRadius: 2 });
+  const [move] = legalMoves(g);
+  pass(g);
+  pass(g);
+  assert.ok(g.finished);
+  const before = structuredClone(g);
+  assert.throws(() => pass(g), /over/);
+  assert.throws(() => applyMove(g, move));
+  assert.deepEqual(g, before);
+});
+
+test("settings that cannot give a game are refused by name", () => {
+  const bad: [Partial<GameConfig>, RegExp][] = [
+    [{ boardRadius: 0 }, /board radius/],
+    [{ boardRadius: 2.5 }, /board radius/],
+    [{ boardRadius: NaN }, /board radius/],
+    [{ captureShare: 0 }, /capture share/],
+    [{ captureShare: 1.01 }, /capture share/],
+    [{ captureShare: NaN }, /capture share/],
+    [{ inventory: { right: -1, left: 4 } }, /right-handed/],
+    [{ inventory: { right: 5, left: 0.5 } }, /left-handed/],
+    [{ inventory: { right: 0, left: 0 } }, /tiles per player/],
+    [{ captureValue: -10 }, /capture value/],
+    [{ conversionBonus: Infinity }, /conversion bonus/],
+    [{ captureRule: "firm" as "soft" }, /capture rule/],
+    [{ captureMode: "eat" as "convert" }, /capture mode/],
+    [{ tileValue: -1 }, /points per tile held/],
+    [{ levelGame: "first" as "second" }, /level game/],
+  ];
+  for (const [config, name] of bad) {
+    assert.throws(() => createGame(config), { name: "RangeError", message: name });
+  }
+  createGame({ boardRadius: 1, captureShare: 1, inventory: { right: 0, left: 1 } });
+});
+
+test("the default game uses soft capture, as the rules describe", () => {
+  assert.equal(createGame().config.captureRule, "soft");
 });

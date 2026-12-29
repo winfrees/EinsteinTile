@@ -23,12 +23,21 @@ import {
 } from "../../rules/src/game.js";
 import type { GameRecord, MoveSample, PlayerSetup, SimResult, SimSetup } from "./types.js";
 
-/** Small deterministic PRNG, so a seed pins a whole game. */
+/**
+ * Small deterministic PRNG (mulberry32), so a seed pins a whole game.
+ *
+ * It scrambles the seed before the first draw. Games in a batch use evenly
+ * spaced seeds, and the plain linear generator used before gave those evenly
+ * spaced first draws, so a short batch sampled the openings in a pattern: over
+ * 60 games one base seed gave the first seat 72% and another 49%.
+ */
 export function rng(seed: number): () => number {
-  let s = seed >>> 0;
+  let a = seed >>> 0;
   return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 0x100000000;
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
   };
 }
 
@@ -163,6 +172,9 @@ export function runGame(setup: SimSetup, index: number): GameRecord {
     leadChanges,
     capped,
     durationMs: now() - started,
+    line: state.history
+      .map(({ move }) => (move ? `${move.orientation}:${Math.min(...move.cells)}` : "pass"))
+      .join(" "),
     ...(setup.collectMoves ? { moves } : {}),
   };
 }

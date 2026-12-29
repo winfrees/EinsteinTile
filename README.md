@@ -29,6 +29,7 @@ on.
 | [docs/MANUAL.md](docs/MANUAL.md) | **Player's manual** — setup, turns, capture, scoring, controls, the sandbox, tactics. Start here to actually play. |
 | [docs/GEOMETRY.md](docs/GEOMETRY.md) | The mathematical substrate: kite grid, exact coordinates, placements, adjacency, the substitution hierarchy. Verified facts and open verification tasks. |
 | [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) | Rules: turn structure, legality tiers, the two win conditions, the handedness economy, variants. |
+| [docs/SCORING-OPTIONS.md](docs/SCORING-OPTIONS.md) | Simulator comparison of ways to make scoring easier and the first move fair. |
 | [docs/SOLO-MODE.md](docs/SOLO-MODE.md) | Design sketch for a one-player version, with a playable page: hues merge to white as the shape gets better. |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Phased implementation plan, architecture, deliverables, risks. |
 | [docs/HARDWARE.md](docs/HARDWARE.md) | The path from software to physical interactive tiles. |
@@ -41,7 +42,7 @@ on.
 
 ```sh
 npm install          # typescript + @types/node, nothing else
-npm test             # 53 tests, including a full re-derivation of the Hat
+npm test             # the full suite, including a full re-derivation of the Hat
 npm run serve        # http://localhost:5173/apps/web/index.html
 ```
 
@@ -155,7 +156,7 @@ npm run manual
 
 Nothing on that page is drawn by hand. The masthead patch is a real packing from
 `pack()`, the twelve orientation outlines come from `HAT_ORIENTATIONS`, and the
-cascade figure is an actual position replayed from a seed — including the
+cascade figure is an actual position replayed move by move — including the
 perimeter counts quoted in its caption, so the prose and the picture cannot
 disagree. If the derivation, the packer or the capture rule changes, the build
 either follows or fails loudly.
@@ -248,8 +249,7 @@ uses a single handedness. Exactly one candidate survives, and
 
 Pick an opponent for Teal in the *Setup* tab: *easy* plays at random, *normal* takes
 the best position after one move, *deep* searches a ply further. Measured at
-radius 4 with soft capture, *deep* beats *normal* 75% of the time and *easy*
-100%. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
+radius 4, *deep* beats *normal* 83% of the time. See [docs/ROADMAP.md](docs/ROADMAP.md) Phase 5.
 
 ```sh
 npm run build && node build/tools/ai-arena.js 16 4 soft   # games, radius, rule
@@ -301,8 +301,8 @@ The strict rule — every neighbouring tile must be yours — fires essentially
 never: 91% of tiles end up touching one of their owner's own tiles, which makes
 them permanently immune. Measured captures per game: **0.00**.
 
-The default soft rule instead asks that an opponent hold three quarters of a
-tile's perimeter, counting **only their own edges** towards it. The defender's
+The default soft rule instead asks that an opponent hold 10 of the 14
+contacts around a tile, counting **only their own edges** towards it. The defender's
 tiles, empty space and the board wall all count against the attacker, so
 reinforcing your own threatened tile always helps and can never hand it over —
 a property an earlier majority-plus-enclosure formulation got backwards, since
@@ -310,8 +310,8 @@ filling the last gap yourself completed the ring.
 
 A captured tile **converts** rather than disappearing: it changes colour and
 stays, so each capture is a two-tile swing, and conversions cascade into
-neighbours. Each one also lifts the final total by 5%. Measured at radius 4,
-conversion gives 2.6 captures per game against 11.1 under removal — rarer but
+neighbours. Each one also lifts the final total by 5%. Measured at radius 4
+and 11 contacts, conversion gives 2.6 captures per game against 11.1 under removal — rarer but
 far weightier, since a turned tile immediately defends itself. Details, the
 threshold sweep and the regression tests are in
 [docs/GAME-DESIGN.md](docs/GAME-DESIGN.md) section 4.

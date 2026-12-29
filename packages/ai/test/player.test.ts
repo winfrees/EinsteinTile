@@ -163,3 +163,20 @@ test("evaluation prefers pressure on the opponent to exposure of its own", () =>
     assert.ok(threat >= 0 && threat <= 1, "threat must be a fraction");
   }
 });
+
+test("deep does not replay one game, but does repeat it for the same seed", () => {
+  const line = (seed: number): string => {
+    const random = rng(seed);
+    const state = createGame({ boardRadius: 2, captureRule: "soft" });
+    while (!state.finished) {
+      const move = chooseMove(state, { level: "search", random });
+      if (move) applyMove(state, move);
+      else pass(state);
+    }
+    return JSON.stringify(state.history.map((h) => h.move));
+  };
+  const seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  const lines = seeds.map(line);
+  assert.ok(new Set(lines).size >= 9, `ten seeds gave ${new Set(lines).size} distinct games`);
+  assert.equal(line(1), lines[0]);
+});

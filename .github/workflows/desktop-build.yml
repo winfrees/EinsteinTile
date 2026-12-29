@@ -26,7 +26,8 @@ name: Desktop build
 
 on:
   push:
-    branches: [main]
+    # claude/master is the default branch.
+    branches: [main, claude/master]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:

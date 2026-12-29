@@ -45,6 +45,11 @@ export interface GameConfig {
    */
   conversionBonus: number;
   /**
+   * Points for each tile a player holds, added on top of conversion points.
+   * Zero, the default, leaves tiles held as a tiebreak only.
+   */
+  tileValue: number;
+  /**
    * How encirclement resolves. See docs/GAME-DESIGN.md section 4.
    *
    *   strict — every neighbour must belong to a single opponent. A tile of the
@@ -63,13 +68,20 @@ export interface GameConfig {
    * Under soft rules, the share of a tile's perimeter an opponent must hold to
    * take it.
    *
-   * Swept over AI self-play at radius 4 (captures per game, share of placed
-   * tiles taken): 0.55 -> 30.8 (58%), 0.67 -> 24.0 (49%), 0.80 -> 13.8 (32%),
-   * 0.90 -> 0.4 (1%). Below about 0.7 the board churns, tiles taken as fast as
-   * they are placed; at 0.9 capture stops happening and games fall back to the
-   * tile-count tiebreak. Three quarters sits in the middle.
+   * It acts in whole contacts of a tile's 14, so 0.7 means 10 of them, and any
+   * share from 0.65 to 0.71 is the same rule. Conversions per game at radius 4,
+   * normal against normal: 11 contacts 2.2, 10 contacts 4.1, 9 contacts 5.6.
+   * Ten also leaves the two seats closest to even. See docs/SCORING-OPTIONS.md.
    */
   captureShare: number;
+  /**
+   * Who wins when points and tiles held are both level.
+   *
+   *   second — the player who went second. Going first often means placing one
+   *            more tile, which wins level games; this offsets it.
+   *   draw   — nobody.
+   */
+  levelGame: "second" | "draw";
 }
 
 export interface Tile {
@@ -119,12 +131,38 @@ export const DEFAULT_CONFIG: GameConfig = {
   captureValue: 10,
   captureMode: "convert",
   conversionBonus: 0.05,
-  captureRule: "strict",
-  captureShare: 0.75,
+  tileValue: 0,
+  captureRule: "soft",
+  captureShare: 0.7,
+  levelGame: "second",
 };
 
+/** Throws if a setting could not give a playable game, naming the setting. */
+function checkConfig(cfg: GameConfig): void {
+  const need = (ok: boolean, name: string, rule: string, got: unknown): void => {
+    if (!ok) throw new RangeError(`${name} must be ${rule}, not ${String(got)}`);
+  };
+  const count = (n: number): boolean => Number.isInteger(n) && n >= 0;
+  const amount = (n: number): boolean => Number.isFinite(n) && n >= 0;
+  const { right, left } = cfg.inventory;
+
+  need(count(cfg.boardRadius) && cfg.boardRadius > 0, "board radius", "a whole number from 1", cfg.boardRadius);
+  need(count(right), "right-handed tiles", "a whole number from 0", right);
+  need(count(left), "left-handed tiles", "a whole number from 0", left);
+  need(right + left > 0, "tiles per player", "at least 1", right + left);
+  need(cfg.captureShare > 0 && cfg.captureShare <= 1, "capture share", "above 0 and at most 1", cfg.captureShare);
+  need(amount(cfg.captureValue), "capture value", "0 or more", cfg.captureValue);
+  need(amount(cfg.conversionBonus), "conversion bonus", "0 or more", cfg.conversionBonus);
+  need(["soft", "strict"].includes(cfg.captureRule), "capture rule", "soft or strict", cfg.captureRule);
+  need(["convert", "remove"].includes(cfg.captureMode), "capture mode", "convert or remove", cfg.captureMode);
+  need(amount(cfg.tileValue), "points per tile held", "0 or more", cfg.tileValue);
+  need(["second", "draw"].includes(cfg.levelGame), "level game", "second or draw", cfg.levelGame);
+}
+
+/** Start a game. Throws a RangeError if a setting is out of range. */
 export function createGame(config: Partial<GameConfig> = {}): GameState {
   const cfg: GameConfig = { ...DEFAULT_CONFIG, ...config };
+  checkConfig(cfg);
   return {
     config: cfg,
     board: new Map(),
@@ -265,8 +303,9 @@ export function applyMove(
   return state;
 }
 
-/** Pass. Two consecutive passes end the game. */
+/** Pass. Two consecutive passes end the game. Throws once it is over. */
 export function pass(state: GameState): GameState {
+  if (state.finished) throw new Error("the game is over");
   state.history.push({ player: state.current, move: null, captured: [] });
   state.passes += 1;
   if (state.passes >= 2) state.finished = true;
@@ -285,13 +324,13 @@ function advance(state: GameState, detectStalemate = true): void {
 }
 
 /**
- * Objective 1. A tile is captured when every cell adjacent to it is on the
- * board and occupied, and every neighbouring tile belongs to one player other
- * than its owner.
+ * Objective 1. Takes every opposing tile the capturer now surrounds, and
+ * returns their ids.
  *
- * A captured tile is removed, leaving a Hat-shaped hole of known handedness
- * and orientation — always refillable, by either player. Capture is therefore a
- * tempo decision, not a pure gain.
+ * What counts as surrounded is `captureRule`: under soft, holding at least
+ * `captureShare` of the tile's perimeter; under strict, holding all of it. What
+ * happens then is `captureMode`: the tile changes colour, or it is removed and
+ * leaves a hole either player may refill.
  */
 export function resolveCaptures(state: GameState, capturer: PlayerId): number[] {
   const board = boardCells(state.config.boardRadius);
@@ -335,12 +374,14 @@ export function resolveCaptures(state: GameState, capturer: PlayerId): number[] 
 /**
  * A player's total, including the conversion bonus. Conversions are worth their
  * points twice over: once when banked, and again as a percentage lift on
- * everything else — turning tiles is meant to compound.
+ * everything else — turning tiles is meant to compound. Points for tiles held,
+ * when the setting is on, are added flat and are not lifted by the bonus.
  */
 export function finalScore(state: GameState, player: PlayerId): number {
-  const base = state.scores[player];
-  const bonus = 1 + state.config.conversionBonus * state.captures[player];
-  return Math.round(base * bonus);
+  const { conversionBonus, tileValue } = state.config;
+  const converted = state.scores[player] * (1 + conversionBonus * state.captures[player]);
+  const held = tileValue === 0 ? 0 : tileCounts(state)[player];
+  return Math.round(converted + tileValue * held);
 }
 
 /** Tiles currently owned by each player. */
@@ -470,6 +511,33 @@ export function captureThreat(state: GameState, tileId: number): number {
   return share.byPlayer[opponent] / share.total;
 }
 
+/**
+ * The same question as captureThreat, in whole contacts rather than a fraction:
+ * how many the opponent holds, and how many they need. A player can count these
+ * on the board, which they cannot do with a percentage.
+ */
+export function captureProgress(
+  state: GameState,
+  tileId: number,
+): { held: number; needed: number; total: number } | null {
+  const tile = state.tiles.get(tileId);
+  if (!tile) return null;
+  const share = boundaryShare(state, tile, boardCells(state.config.boardRadius));
+  return {
+    held: share.byPlayer[tile.owner === 0 ? 1 : 0],
+    needed: contactsNeeded(share.total, state.config),
+    total: share.total,
+  };
+}
+
+/** Contacts an attacker needs, out of a tile's total, under the given rules. */
+export function contactsNeeded(
+  total: number,
+  config: Pick<GameConfig, "captureRule" | "captureShare">,
+): number {
+  return config.captureRule === "soft" ? Math.ceil(total * config.captureShare) : total;
+}
+
 /** The share of a tile's perimeter each player holds, for display and search. */
 export function perimeterShare(
   state: GameState,
@@ -494,16 +562,35 @@ export function cloneGame(g: GameState): GameState {
   };
 }
 
-export function winner(state: GameState): PlayerId | "draw" | null {
-  if (!state.finished) return null;
+export interface Standing {
+  /** Who is ahead, or "draw" when nothing separates the players. */
+  leader: PlayerId | "draw";
+  /**
+   * What puts them ahead: the score, then tiles held, then having gone second.
+   */
+  by: "score" | "tiles" | "second" | "nothing";
+}
 
+/**
+ * Who is ahead and why. Once the game is over this is the result, so the
+ * reason a screen gives for a win cannot disagree with the rule that decided it.
+ */
+export function standing(state: GameState): Standing {
   const a = finalScore(state, 0);
   const b = finalScore(state, 1);
-  if (a !== b) return a > b ? 0 : 1;
+  if (a !== b) return { leader: a > b ? 0 : 1, by: "score" };
 
   // Equal points: the larger holding wins. Under conversion this is a real
   // measure, since taking a tile moves it from one column to the other.
   const [ta, tb] = tileCounts(state);
-  if (ta === tb) return "draw";
-  return ta > tb ? 0 : 1;
+  if (ta === tb) {
+    return state.config.levelGame === "second"
+      ? { leader: 1, by: "second" }
+      : { leader: "draw", by: "nothing" };
+  }
+  return { leader: ta > tb ? 0 : 1, by: "tiles" };
+}
+
+export function winner(state: GameState): PlayerId | "draw" | null {
+  return state.finished ? standing(state).leader : null;
 }

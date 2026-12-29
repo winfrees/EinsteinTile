@@ -67,7 +67,7 @@ function readSetup(): SimSetup {
     config: {
       boardRadius: Math.round(num("sim-radius", 4)),
       captureRule: value("sim-rule", "soft") as "strict" | "soft",
-      captureShare: num("sim-share", 0.75),
+      captureShare: num("sim-share", DEFAULT_CONFIG.captureShare),
       captureMode: value("sim-mode", "convert") as "convert" | "remove",
       conversionBonus: num("sim-bonus", 0.05),
       inventory: {
@@ -253,8 +253,29 @@ function teardown(): void {
   }
 }
 
+/** The first field whose value its own limits reject, if any. */
+function firstInvalidField(): HTMLInputElement | null {
+  const inputs = document.querySelectorAll<HTMLInputElement>("#panel-sandbox input");
+  const rejected = ({ validity: v }: HTMLInputElement): boolean =>
+    v.badInput || v.valueMissing || v.rangeUnderflow || v.rangeOverflow;
+  return Array.from(inputs).find(rejected) ?? null;
+}
+
 export function runBatch(): void {
   if (running) return;
+
+  const invalid = firstInvalidField();
+  if (invalid) {
+    const name = invalid.closest("label")?.textContent?.trim() ?? "A setting";
+    setBar(0, 0, "error");
+    for (const id of ["sim-percent", "sim-tally", "sim-last"]) text(id, "");
+    text("sim-count", "not started");
+    text("sim-time", `${name}: ${invalid.validationMessage}`);
+    const progress = $("sim-progress");
+    if (progress) progress.dataset.error = "true";
+    invalid.focus();
+    return;
+  }
 
   const setup = readSetup();
   records = [];

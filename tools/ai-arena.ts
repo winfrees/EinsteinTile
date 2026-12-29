@@ -17,14 +17,7 @@ import {
   type PlayerId,
   winner,
 } from "../packages/rules/src/game.js";
-
-function rng(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 0x100000000;
-  };
-}
+import { rng } from "../packages/sim/src/runner.js";
 
 interface Result {
   wins: [number, number];
