@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Level } from "../packages/ai/src/player.js";
-import type { GameConfig } from "../packages/rules/src/game.js";
+import { DEFAULT_CONFIG, type GameConfig } from "../packages/rules/src/game.js";
 import {
   formatComparison,
   formatReport,
@@ -57,10 +57,12 @@ function baseConfig(): Partial<GameConfig> {
   const config: Partial<GameConfig> = {
     boardRadius: number("radius", 4),
     captureRule: (args.get("rule") ?? "soft") as "strict" | "soft",
-    captureShare: number("share", 0.75),
+    captureShare: number("share", DEFAULT_CONFIG.captureShare),
+    levelGame: (args.get("ties") ?? DEFAULT_CONFIG.levelGame) as "second" | "draw",
     captureMode: (args.get("mode") ?? "convert") as "convert" | "remove",
     conversionBonus: number("bonus", 0.05),
     captureValue: number("value", 10),
+    tileValue: number("tile-value", 0),
   };
   if (args.has("right") || args.has("left")) {
     config.inventory = { right: number("right", 27), left: number("left", 4) };
@@ -103,6 +105,8 @@ const SWEEP_KEYS: Record<string, keyof GameConfig> = {
   bonus: "conversionBonus",
   radius: "boardRadius",
   value: "captureValue",
+  ties: "levelGame",
+  "tile-value": "tileValue",
 };
 
 function applySweep(setup: SimSetup, key: string, value: string): SimSetup {
@@ -117,7 +121,7 @@ function applySweep(setup: SimSetup, key: string, value: string): SimSetup {
     process.exit(1);
   }
   const parsed: unknown =
-    field === "captureMode" || field === "captureRule" ? value : Number(value);
+    ["captureMode", "captureRule", "levelGame"].includes(field) ? value : Number(value);
   return { ...setup, config: { ...setup.config, [field]: parsed } };
 }
 

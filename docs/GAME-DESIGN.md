@@ -63,7 +63,7 @@ one merely touching at a corner.
 Two rules, selectable:
 
 - **Soft** (default): the opponent must hold at least `captureShare` of the
-  perimeter, three quarters by default. **Only their slots count towards it.**
+  perimeter, 10 of its 14 slots by default. **Only their slots count towards it.**
   The defender's own tiles, empty space, and slots facing off the board all
   count against the attacker.
 - **Strict**: every slot must be occupied and every one belong to a single
@@ -109,8 +109,8 @@ own tile always helps and can never hand it over.** Verified in
 `packages/rules/test/capture.test.ts` over thousands of positions: a player's own
 placement never raises the threat on their own tiles, and never captures them.
 
-**Threshold.** Swept over AI self-play at radius 4 — captures per game, and the
-share of placed tiles taken:
+**Threshold under removal.** An early sweep over AI self-play at radius 4, in
+removal mode — captures per game, and the share of placed tiles taken:
 
 | `captureShare` | captures/game | tiles taken |
 | --- | --- | --- |
@@ -121,11 +121,16 @@ share of placed tiles taken:
 
 Below about 0.7 the board churns — tiles are taken as fast as they are placed.
 At 0.9 capture stops happening and games fall back to the tile-count tiebreak,
-which is decided by parity rather than play. The default is **0.75**.
+which is decided by parity rather than play.
 
-**Threshold under conversion.** Lowering `captureShare` to 0.70 or 0.65 roughly
-doubles the rate to 4 conversions per game, at some cost to decisiveness
-(8-9 of 10 rather than 10 of 10). The default stays 0.75.
+**Threshold under conversion.** The default is **0.7**, which is 10 of 14
+slots. It replaced 0.75 (11 slots) because it nearly doubles conversions, from
+2.2 to 4.1 per game, and leaves the seats closer to even.
+
+**Level games go to the second player.** Points decide, then tiles held, then
+having gone second. The first player often places one more tile, which used to
+win level games. The comparison behind both rules is in
+[SCORING-OPTIONS.md](SCORING-OPTIONS.md).
 
 **Measured.** Strict capture, as originally specified, essentially never fires.
 Over AI self-play on a radius-3 board:
@@ -203,11 +208,11 @@ different feel.
 Answer these with the simulation harness (ROADMAP Phase 5), not by argument:
 
 1. ~~Is capture achievable often enough to matter?~~ **Answered.** Not under
-   strict rules — 0.00 per game. Under soft rules with `captureShare` 0.75 it is
-   the main event.
+   strict rules — 0.00 per game. Under soft rules it is the main event.
 2. Does Tier 3 legality shrink the move space so far that the game becomes
    forced?
 3. What `n`/`k` makes the two objectives competitive rather than one dominating?
-4. Is there a first-player advantage, and does a pie rule fix it?
+4. ~~Is there a first-player advantage?~~ **Yes.** Giving level games to the
+   second player removes most of it; see section 4. A pie rule is untested.
 5. Does capture-with-removal loop forever? (Probably needs a repetition rule —
    the Go superko lesson.)

@@ -19,9 +19,14 @@ export interface Stat {
 
 export interface Summary {
   games: number;
+  /** Games with a different sequence of placements. Repeats are not evidence. */
+  distinctGames: number;
   /** Wins by contestant, independent of seating. */
   wins: { A: number; B: number; draw: number };
-  /** Win rate for A, and the standard error on that proportion. */
+  /**
+   * Win rate for A, and the standard error on that proportion. The error
+   * assumes independent games, so it means nothing when some are repeats.
+   */
   winRateA: number;
   standardError: number;
   /** Wins by seat, which is where first-player advantage shows up. */
@@ -82,6 +87,7 @@ export function summarize(records: GameRecord[]): Summary {
 
   return {
     games,
+    distinctGames: new Set(records.map((r) => r.line)).size,
     wins,
     winRateA,
     standardError,
@@ -132,7 +138,10 @@ export function formatReport(result: SimResult): string {
       `   draws ${s.wins.draw}`,
   );
   lines.push(
-    `win rate      ${a.label} ${pct(s.winRateA)} ± ${pct(s.standardError)} (1 s.e. of decided games)`,
+    `win rate      ${a.label} ${pct(s.winRateA)}` +
+      (s.distinctGames === s.games
+        ? ` ± ${pct(s.standardError)} (1 s.e. of decided games)`
+        : `, no error margin: only ${s.distinctGames} of ${s.games} games are distinct`),
   );
   lines.push(
     `by seat       first ${s.bySeat.first} — ${s.bySeat.second} second` +
@@ -181,7 +190,7 @@ export function formatComparison(results: SimResult[], variable: string): string
     return (
       label.padEnd(12) +
       pct(s.winRateA).padStart(8) +
-      pct(s.standardError).padStart(9) +
+      (s.distinctGames === s.games ? pct(s.standardError) : "repeats").padStart(9) +
       num(s.conversions.mean).padStart(7) +
       num(s.placements.mean).padStart(8) +
       num(s.scoreMargin.mean).padStart(8) +
