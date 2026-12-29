@@ -1,5 +1,6 @@
 /**
- * Compares ways to make scoring easier, over the same seeds.
+ * Compares ways to make scoring easier and the first move fairer, over the same
+ * seeds.
  *
  * Every rule set plays equal opponents against each other, so any lean towards
  * one seat comes from the rules. Tiebreaks change who wins a finished board but
@@ -7,6 +8,8 @@
  *
  *   npm run build && node build/tools/scoring-options.js --games 240 --level greedy
  *   npm run build && node build/tools/scoring-options.js --games 60 --level search
+ *
+ *   ... --set first     opening and turn-order rules at 11, 10 and 9 contacts
  *
  * Games are spread over worker threads (--threads, default 3).
  */
@@ -21,21 +24,76 @@ import {
   DEFAULT_CONFIG,
   type GameConfig,
   type GameState,
+  legalMoves,
+  type Move,
   neighbourTiles,
   pass,
   type PlayerId,
   standing,
   tileCounts,
 } from "../packages/rules/src/game.js";
-import { rng } from "../packages/sim/src/runner.js";
+import { cellVertices } from "../packages/geometry/src/kite.js";
+import { toCartesian } from "../packages/geometry/src/point.js";
 
-const RULES: { name: string; config: Partial<GameConfig> }[] = [
+interface Rule {
+  name: string;
+  config: Partial<GameConfig>;
+  /** Where the first tile goes. Anywhere, unless given. */
+  opening?: "centre" | "rim";
+  /** One tile on the first turn, then two tiles each turn. */
+  doubleTurns?: boolean;
+}
+
+const SCORING: Rule[] = [
   { name: "today (11 of 14)", config: {} },
   { name: "10 of 14", config: { captureShare: 0.7 } },
   { name: "9 of 14", config: { captureShare: 0.6 } },
   { name: "1 point per tile", config: { tileValue: 1 } },
   { name: "3 points per tile", config: { tileValue: 3 } },
 ];
+
+const FIRST_MOVE: Rule[] = [11, 10, 9].flatMap((contacts): Rule[] => {
+  const config = { captureShare: contacts / 14 - 0.01 };
+  return [
+    { name: `${contacts} of 14`, config },
+    { name: `${contacts}, opening at centre`, config, opening: "centre" },
+    { name: `${contacts}, opening at rim`, config, opening: "rim" },
+    { name: `${contacts}, 1 tile then 2 each`, config, doubleTurns: true },
+  ];
+});
+
+const SETS: Record<string, Rule[]> = { scoring: SCORING, first: FIRST_MOVE };
+
+/**
+ * mulberry32. The simulator's own generator gives neighbouring seeds related
+ * first draws, so a batch samples the openings unevenly: at 60 games, one base
+ * seed gave the first seat 72% and another 49%. This one scrambles the seed.
+ */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 0x100000000;
+  };
+}
+
+/** Distance of a placement's centre from the middle of the board. */
+function fromCentre(move: Move): number {
+  const points = move.cells.flatMap((c) => cellVertices(c)).map(toCartesian);
+  const mean = (pick: (p: { x: number; y: number }) => number) =>
+    points.reduce((n, p) => n + pick(p), 0) / points.length;
+  return Math.hypot(mean((p) => p.x), mean((p) => p.y));
+}
+
+/** A random opening from the tenth of placements nearest the centre or rim. */
+function openingMove(state: GameState, where: "centre" | "rim", random: () => number): Move {
+  const moves = legalMoves(state)
+    .map((move) => ({ move, d: fromCentre(move) }))
+    .sort((a, b) => (where === "centre" ? a.d - b.d : b.d - a.d));
+  return moves[Math.floor(random() * Math.ceil(moves.length / 10))].move;
+}
 
 interface Outcome {
   rule: number;
@@ -44,6 +102,7 @@ interface Outcome {
   by: "score" | "tiles" | "nothing";
   conversions: [number, number];
   tiles: [number, number];
+  placed: [number, number];
   /** Most tiles each player has joined together in one connected group. */
   group: [number, number];
 }
@@ -67,11 +126,16 @@ function largestGroup(state: GameState, player: PlayerId): number {
   return best;
 }
 
-function play(rule: number, game: number, level: Level): Outcome {
-  const random = rng(1 + game * 7919);
-  const state = createGame({ boardRadius: 4, captureRule: "soft", ...RULES[rule].config });
+function play(rules: Rule[], rule: number, game: number, level: Level): Outcome {
+  const { config, opening, doubleTurns } = rules[rule];
+  const random = rng(1 + game);
+  const state = createGame({ boardRadius: 4, captureRule: "soft", ...config });
+  let turn = 0;
   while (!state.finished) {
-    const move = chooseMove(state, { level, random });
+    if (doubleTurns) state.current = Math.floor((turn + 1) / 2) % 2 === 0 ? 0 : 1;
+    const move =
+      turn === 0 && opening ? openingMove(state, opening, random) : chooseMove(state, { level, random });
+    turn++;
     // Straight from the generator, so checking it again would only cost time.
     if (move) applyMove(state, move, { validate: false });
     else pass(state);
@@ -86,6 +150,9 @@ function play(rule: number, game: number, level: Level): Outcome {
     by,
     conversions: [...state.captures],
     tiles: tileCounts(state),
+    placed: [0, 1].map(
+      (p) => state.history.filter((h) => h.player === p && h.move).length,
+    ) as [number, number],
     group: [largestGroup(state, 0), largestGroup(state, 1)],
   };
 }
@@ -101,12 +168,12 @@ function firstSeat(winners: (PlayerId | "draw")[]): string {
   return `${(100 * p).toFixed(0)}% ± ${(100 * se).toFixed(0)}`;
 }
 
-function report(outcomes: Outcome[]): void {
+function report(rules: Rule[], outcomes: Outcome[]): void {
   const row = (cells: string[]) =>
     console.log(cells.map((c, i) => (i === 0 ? c.padEnd(28) : c.padStart(13))).join(""));
 
   row(["rule", "distinct", "conv/game", "any conv", "score level", "draws", "first seat", "fewer conv"]);
-  RULES.forEach(({ name }, rule) => {
+  rules.forEach(({ name }, rule) => {
     const games = outcomes.filter((o) => o.rule === rule);
     const decided = games.filter((o) => o.winner !== "draw");
     const upset = decided.filter((o) => {
@@ -125,27 +192,29 @@ function report(outcomes: Outcome[]): void {
     ]);
   });
 
-  const today = outcomes.filter((o) => o.rule === 0);
-  const level = today.filter((o) => o.by !== "score");
-  console.log(`\ntiebreaks, on today's rule: ${level.length} of ${today.length} games end level on score`);
-  row(["tiebreak", "draws", "first seat", "first, ties"]);
   const breaks: [string, (o: Outcome) => PlayerId | "draw"][] = [
-    ["tiles held (today)", (o) => larger(o.tiles)],
-    ["second seat gets half a tile", (o) => larger([o.tiles[0], o.tiles[1] + 0.5])],
+    ["more tiles held (today)", (o) => larger(o.tiles)],
+    ["same, second seat wins ties", (o) => larger([o.tiles[0], o.tiles[1] + 0.5])],
+    ["extra placement not counted", (o) => larger([o.tiles[0] - o.placed[0], o.tiles[1] - o.placed[1]])],
     ["second seat gets 1.5 tiles", (o) => larger([o.tiles[0], o.tiles[1] + 1.5])],
     ["largest joined group", (o) => larger(o.group)],
     ["always a draw", () => "draw"],
   ];
-  for (const [name, decide] of breaks) {
-    const all = today.map((o) => (o.by === "score" ? o.winner : decide(o)));
-    const ties = level.map(decide);
-    row([
-      name,
-      share(all.filter((w) => w === "draw").length, all.length),
-      firstSeat(all),
-      ties.every((w) => w === "draw") ? "-" : firstSeat(ties),
-    ]);
-  }
+  rules.forEach(({ name, opening, doubleTurns, config }, rule) => {
+    if (opening || doubleTurns || config.tileValue) return;
+    const games = outcomes.filter((o) => o.rule === rule);
+    const level = games.filter((o) => o.by !== "score");
+    const scored = games.filter((o) => o.by === "score");
+    console.log(
+      `\ntiebreaks at ${name}: ${level.length} of ${games.length} games end level on score; ` +
+        `first seat wins ${firstSeat(scored.map((o) => o.winner))} of the rest`,
+    );
+    row(["tiebreak", "draws", "first seat"]);
+    for (const [label, decide] of breaks) {
+      const all = games.map((o) => (o.by === "score" ? o.winner : decide(o)));
+      row([label, share(all.filter((w) => w === "draw").length, all.length), firstSeat(all)]);
+    }
+  });
 }
 
 if (isMainThread) {
@@ -156,6 +225,8 @@ if (isMainThread) {
   const games = Number(arg("games", "240"));
   const level = arg("level", "greedy") as Level;
   const threads = Number(arg("threads", "3"));
+  const set = arg("set", "scoring");
+  if (!SETS[set]) throw new Error(`unknown --set "${set}"; try ${Object.keys(SETS).join(" or ")}`);
 
   const needed = contactsNeeded(14, { captureRule: "soft", captureShare: DEFAULT_CONFIG.captureShare });
   console.log(`${level} against ${level}, ${games} games per rule, radius 4, ${needed} of 14 today\n`);
@@ -164,19 +235,20 @@ if (isMainThread) {
     Array.from({ length: threads }, (_, thread) =>
       new Promise<Outcome[]>((resolve, reject) => {
         const worker = new Worker(new URL(import.meta.url), {
-          workerData: { games, level, threads, thread },
+          workerData: { games, level, threads, thread, set },
         });
         worker.once("message", resolve);
         worker.once("error", reject);
       }),
     ),
   );
-  report(outcomes.flat());
+  report(SETS[set], outcomes.flat());
 } else {
-  const { games, level, threads, thread } = workerData;
+  const { games, level, threads, thread, set } = workerData;
+  const rules = SETS[set];
   const out: Outcome[] = [];
   for (let game = thread; game < games; game += threads) {
-    for (let rule = 0; rule < RULES.length; rule++) out.push(play(rule, game, level));
+    for (let rule = 0; rule < rules.length; rule++) out.push(play(rules, rule, game, level));
   }
   parentPort!.postMessage(out);
 }
